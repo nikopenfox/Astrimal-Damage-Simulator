@@ -1,4 +1,4 @@
-// node src2d/test.js [mesh|fem|crack|tank]:形とメッシュが1Dの深さ・抜けたかと合うことを確かめる
+// node src2d/test.js [mesh|fem|crack|tank|body]:形とメッシュが1Dの深さ・抜けたかと合うことを確かめる
 globalThis.Delaunator=require('./vendor/delaunator.min.js');require('./geom.js');require('./mesh.js');const M=globalThis.M2;let bad=0,n=0,mx=0,mn=9e9,wa=90,tm=0;
 const T=.1,Hp=1,ARG=process.argv[2];
 if(!ARG||ARG==='mesh'){for(const D of[.0055,.009,.0127,.03,.088,.155,.46])for(const ang of[0,30,60])for(const dep of[.001,.004,.0124,.03,.08,.097,.1])for(const kd of['kin','crater','surf'])for(const y of[0,.3]){
@@ -38,4 +38,9 @@ if(!ARG||ARG==='tank'){require('./fem.js');require('./tank.js');const d=180/Math
   // ショットトラップ:水平の弾が、パンターの防盾の下半分で跳ねると車体上面へ、ティーガーIの傾いた板で跳ねると車体前面へ
   const tr=(t,P)=>{const s=M.TANK[t].front,h=M.aimAt(s,P,0),b=M.bounce(s,h).hit;return[h.pl.id,Math.round(h.ang*d),b&&b.pl.id,b&&Math.round(b.ang*d)]},A=tr('panther',[1.6,-1.93]),B=tr('plate',[.4,-1.19]);for(const[x,y]of[[A,'tm,rf'],[B,'gl,hf']]){const o=[x[0],x[2]].join()===y;if(!o)bad++;console.log(o?'OK':'NG','ショットトラップ',x.join(' '))}
   console.log('戦車の断面:光線',nr,'通り、斜めの貫通',nf,'通り、最大の変位 mm',(um*1e3).toFixed(1))}
+if(!ARG||ARG==='body'){require('./tank.js');require('./body.js');const sum=g=>g.reduce((a,q)=>a+(q.m?q.b-q.a:0),0),L=(v,P)=>M.bodyRay(M.BODY[v],P,0).seg.map(g=>g.nm+' '+Math.round((g.b-g.a)*1e5)/100).join();
+  // 胸・太もも・頭は、1Dの層と同じ順・同じ厚さ
+  for(const[P,w]of[[[-.125,-1.27],'皮膚 3,皮下脂肪 15,筋肉 20,肋骨 10,肺と心臓 140,背骨 30,背筋 27,皮膚(背中側) 5'],[[-.05,-.65],'皮膚 2,皮下脂肪 8,筋肉 30,大腿骨 25,筋肉 25,皮下脂肪 8,皮膚(裏側) 2'],[[-.09,-1.6],'頭皮 5,頭蓋骨 7,脳 156,頭蓋骨 7,頭皮(後ろ側) 5']]){const o=L('front',P)===w;if(!o){bad++;console.log('NG 層',L('front',P))}}
+  // どこを・どの角度で撃っても、層は皮膚で始まり皮膚で終わり、区間はつながっている
+  let nb=0;for(const v of['front','side'])for(let a=0;a<90;a+=5){const S=M.BODY[v],e=a*Math.PI/180,[lo,hi]=M.bodyRange(S,e);for(let i=0;i<=60;i++){const h=M.bodyRay(S,M.aimFrom(lo+(hi-lo)*i/60,e),e);if(!h)continue;nb++;const g=h.seg;let ok=g[0].m==='皮膚'&&g[g.length-1].m==='皮膚'&&Math.abs(g[0].a)<1e-9;for(let k=1;k<g.length;k++)ok=ok&&Math.abs(g[k].a-g[k-1].b)<3e-4;for(const f of[.1,.5,1]){const s=M.depAt(g,sum(g)*f);ok=ok&&s>=0&&s<=g[g.length-1].b+1e-9}if(!ok){bad++;if(bad<30)console.log('NG 通り道',v,a,i,g.map(q=>q.nm+(q.b-q.a).toFixed(4)).join())}}}console.log('人間の断面:通り道',nb,'通り')}
 console.log(n+'通り NG',bad,'要素',mn,'〜',mx,'最小角',wa.toFixed(1),'最長',Math.round(tm)+'ms');process.exit(bad?1:0);
