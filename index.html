@@ -471,7 +471,7 @@ const mtvTxt=n=>n==null?'—':`靭性 <b>${n}</b> ${MT_L[n]}`;
 const K_FR=1e-4;
 function fracOf(r,t){const g=TG[t];if(!g||g.type!=='plate'||(st.cat!=='kin'&&st.cat!=='melee'))return null;const mk=tgMat(t),G=MTG[mk];if(G==null)return null;if(G<0)return{fluid:1};
   if(r.sh&&r.sh.blk)return null;const cs=Math.max(Math.cos((r.ang||0)*Math.PI/180),.02),vn=(r.v||0)*cs;if(vn>=3000||r.vapI||r.crater)return{cls:1,mtv:mtvOf(G)};
-  const KEt=(r.KE||0)*(st.N||1);let f=1;if(r.rico)f=cs*cs;else if(r.pass)f=r.penmm>0&&r.losmm>0?Math.min(1,r.losmm/r.penmm):.5;
+  const KEt=r.KE||0;let f=1;if(r.rico)f=cs*cs;else if(r.pass)f=r.penmm>0&&r.losmm>0?Math.min(1,r.losmm/r.penmm):.5;
   const E=KEt*f,A=E*K_FR/G,th=g.car?(((layers(t)||[])[0]||{}).len||.001):(g.thick||.1),wd=g.fort?2*(g.Rb||1):1,Areq=wd*th,fk='fA'+(g.car?st.part:''),A0=(cum[t]||{})[fk]||0;
   return{E,A,A0,Areq,G,fk,mtv:mtvOf(G),Ereq0:Areq*G/K_FR,Erem:Math.max(0,Areq-A0)*G/K_FR,ratio:(A0+A)/Areq,split:A0+A>=Areq,was:A0>=Areq}}
 function fracRow(fr){if(!fr)return null;if(fr.fluid)return['割れ','—<small>靭性 -1 Fluid(流体。割れという概念がない)</small>'];if(fr.cls)return['割れ','—<small>'+mtvTxt(fr.mtv)+' ⋅ 衝突Class V 以上では材料が流れる・蒸発するので、割れの計算をしない</small>'];
@@ -749,18 +749,22 @@ function matKin(g,p,melee,ang,ce){const M=g.mat,N=st.N,v=p.v,b0=v/C,KE=b0<1e-3?.
   else{let E=KE,x=0;const dx=los/400;for(let i=0;i<400&&E>0;i++){const loss=E*(1-Math.exp(-2*dx/lam))+M.Yt*A*dx;if(loss>=E){x+=dx*E/loss;E=0;break}E-=loss;x+=dx}P=E>0&&Math.sqrt(2*E/p.m)>50?los*(1+Math.sqrt(E/KE)):Math.min(x,los*.999);
     if(vapI){const Pc=.6*Math.cbrt(KE/M.R)*(p.kc||1);P=Math.max(P,Pc)}}
   P=Math.min(P,p.penCap||Infinity);
-  const rico=!vapI&&!rel&&ang>=thc&&P<los*2&&!p.inert,pass=!rico&&P>=los;
+  const rico=!vapI&&!rel&&ang>=thc&&P<los*2&&!p.inert,lay=layRun(g,p,P,los,0,cs,melee,ce,KEt),in1=!lay||lay.first.end!=='gate'&&lay.first.end!=='split',pass=!rico&&(lay?!lay.by:P>=los);
   const q=rp*v*v,r={v,KE:KEt,q,qn:q*cs*cs,ang,tier:apTier(p,v,q),kind:'kin',melee,dmgE:0,gain:0,disk:0,ret:0,rico,pass,defl:false,thc,penmm:P*1000,losmm:los*1000,physmm:T/cs*1000,ce:!!ce,Pdef:M.Yt,rel,vapI:vapI?1:0};
-  r.depth=rico?0:Math.min(1,P/los)*T;
-  const sig=Math.max((p.zc||rp*(p.c||5000))*v*(rico?cs:1),p.sPush||0),bite=(p.Tw||0)>=Math.min(M.Tm,M.Tv||M.Tm)||M.liq||sig>=(M.Yb||M.Yt)||rel||p.inert;r.bite=bite;r.sigP=sig;
-  const ch=bite?rt*Math.PI*(.6*p.D/1000)**2*Math.min(P,los)*N:0,cr=vapI?rt*(2/3)*Math.PI*Math.pow(.6*Math.cbrt(KE/M.R),3)*N:0,sp=bite?KEt*(rico?cs*cs:1)*.1/M.eE:0;r.lost=M.liq?0:Math.min(g.M,ch+cr+sp);r.splash=M.liq?Math.min(g.M,ch+cr+sp):0;
+  r.depth=rico?0:lay?Math.min(lay.dep,T):Math.min(1,P/los)*T;if(lay)r.lay=lay;
+  // 門に届かなければ掘れない(溝もクレーターも0)。引っ張りの強さを超えた分だけ表面が欠ける
+  const sig=Math.max((p.zc||rp*(p.c||5000))*v*(rico?cs:1),p.sPush||0),bite=(p.Tw||0)>=Math.min(M.Tm,M.Tv||M.Tm)||M.liq||sig>=(M.Yb||M.Yt)||rel||p.inert,dig=rico?bite:in1;r.bite=bite;r.sigP=sig;
+  const ch=dig&&!(rico&&!bite)?rt*Math.PI*(.6*p.D/1000)**2*Math.min(P,los)*N:0,cr=vapI&&dig?rt*(2/3)*Math.PI*Math.pow(.6*Math.cbrt(KE/M.R),3)*N:0,sp=bite?KEt*(rico?cs*cs:1)*.1/M.eE:0;r.lost=M.liq?0:Math.min(g.M,ch+cr+sp);r.splash=M.liq?Math.min(g.M,ch+cr+sp):0;
   const nm=g.name;r.why=rico?(M.liq?'水切りと同じで、浅い角度だと水面で跳ねる':'浅い角度で当たり、表面を滑って逸れる'):rel?'相対論的な速度では跳ねる物体として振る舞わない':ang<thc?'臨界角より浅い入射なので跳ねない':'跳ねずに食い込む';
   r.state=p.ub?'不壊(無傷のまま)':vapI?(pass?`弾は衝突の瞬間に蒸発し、${nm}をえぐり抜く`:`弾は衝突の瞬間に蒸発し、${nm}にクレーターを掘る`):brkP&&!pass?`弾は${M.liq?'水の抵抗で':nm+'の強さに負けて'}砕けながら止まる`:pass?`${nm}を突き抜ける`:rico?'跳ねて飛び去る':`${nm}の中で止まる`;
   r.head0=pass?(vapI?'破孔':'貫通'):rico?'跳弾':vapI?'穿孔':'非貫通';
   r.line0=M.liq?(pass?'(水柱が上がった)':rico?'(水面を跳ねた)':'(水しぶきが上がって、弾は沈んだ)'):pass?`(${nm}に穴が開いた)`:rico?'(弾かれた)':bite?`(${nm}が欠けた)`:'(傷ひとつない)';
   r.att=M.liq?'穴はすぐに水で埋まる(液体なので跡が残らない)':pass?'裏面から破片が飛び散る':'表面がえぐれる';
-  if(!bite&&!pass){r.depth=0;r.att=`衝撃は${nm}の強さに届かず、受け止められる`}
-  if(M.Gc&&bite&&!M.liq&&KEt*(rico?cs*cs:1)>=M.Gc){r.crack=1;r.line0=pass?`(${nm}に穴が開いて、ひびが走った)`:`(${nm}にひびが入って割れた)`;r.att=`もろい材料なので、ひびが広がって割れる`;if(!pass)r.head0='割れた'}
+  if(!rico&&!in1&&!pass){const x=lay.first;r.vapI=0;r.head0=r.lost>0?'欠けた':'無傷';r.line0=r.lost>0?`(${nm}の表面が欠けた)`:'(傷ひとつない)';r.state=`${nm}の門(材質 ${x.mg} ${MG_L[x.mg]})に届かず、表面で止まる`;r.att=r.lost>0?'引っ張りの強さは超えたので、表面が欠ける':`衝撃は${nm}の強さに届かず、受け止められる`}
+  // ひびが断面に届くか:3 km/s 未満は割れの計算(要求破壊エネルギー。前の攻撃の割れ目も数える)、それ以上はエネルギーの目安
+  const frk=v*cs<3000&&!vapI?fracOf(r,st.tg):null;
+  if(M.Gc&&!M.liq&&(frk&&frk.ratio!=null?frk.split&&!(frk.was&&!bite):bite&&KEt*(rico?cs*cs:1)>=M.Gc)){r.crack=1;r.line0=pass?`(${nm}に穴が開いて、ひびが走った)`:`(${nm}にひびが入って割れた)`;r.att=`もろい材料なので、ひびが広がって割れる`;if(!pass)r.head0='割れた'}
+  if(!rico&&pass&&lay&&lay.split){r.head0='破断';r.line0=`(${nm}が割れて分かれた)`;r.state=`${nm}の門には届かないが、エネルギーで割って抜ける`;r.att='もろい材料なので、ひびが広がって割れる'}
   surfT(g,r,p,melee);return r}
 // 単一マテリアルの熱・冷却:融点・沸点・昇華点が材料と環境(真空/地上)で変わる
 function matThermal(g,p,c){const M=g.mat,N=st.N,E=p.E*N,a=E*.5,vac=st.env==='vac',nm=g.name,base={dmgE:0,lost:0,gain:0,disk:0,ret:0,depth:0,Pdef:M.Yt};
@@ -781,17 +785,17 @@ function streamCap(E,Dmm){const D=Dmm/1000,Zf=E/(6.3e10*Math.PI*(D/2)**2),z0=10*
 // ---- 層ごとの判定(門→深さ、2026-12-29):外側の層から順に、①門 = その層に当たる圧力の段が材質の装甲等級に届くか ②深さ = その層の RHA 換算の見通し厚さだけ貫徹力を使う。
 // 届かなければそこで止まる。ただし残りのエネルギーがその層の要求破壊エネルギー以上なら割って抜ける(割る道は門を必要としない)。次の層には、残りの速さ v·√(1−使った割合)で当たる(ジェットは長さを使うだけで速さは変わらない)
 // 門を開けるもの:衝撃の応力か ½ρv²(gateP と同じ)、押し当てる圧力(近接のパワー)、層が耐えられない温度の刃・噴流(熱の門)、相対論的な弾
-const LKEY={mbt:['rha','ceram','rha','aramid'],t72b:['era','cast','nera','cast'],fort:['soil','granite','rc'],mount:['soil','granite','soil'],fighter:['hha','gcomp'],corvette:['rha','dm','cst','cnt'],plate:['rha'],panther:['rha']},LKEY_CAR={eng:['resin','al','engine','sst'],glass:['glass',null],door:['sst',null,'resin']};
+const LKEY={mbt:['rha','ceram','rha','aramid'],t72b:['era','cast','nera','cast'],fort:['soil','granite','rc'],mount:['soil','granite','soil'],fighter:['hha','gcomp'],corvette:['rha','dm','cst','cnt'],plate:['rha'],panther:['rha'],water:['water'],ice:['ice'],ice6:['ice6'],diamond:['dia'],whip:['al',null,'al']},LKEY_CAR={eng:['resin','al','engine','sst'],glass:['glass',null],door:['sst',null,'resin']};
 const T_LIM={resin:430,glass:1000,engine:1450,gcomp:3000,cnt:3000,aramid:720,rc:1500,soil:1500,era:1800,nera:1800}; // 融点のない材質が熱で保てなくなる温度(K)
 const layKeys=t=>t==='car'?LKEY_CAR[(CAR_P[st.part]||CAR_P[0]).key]:LKEY[t]||null;
 function gateAt(p,v,mk,cs){if(v>=3000)return{P:.5*p.rho*1000*v*v*cs*cs,how:'½ρv²'};const m=MAT[mk],Z2=m.rho*(MC[mk]||3000),Z1=p.zc||p.rho*1000*(p.c||5000);return{P:Z1*Z2/(Z1+Z2)*v*cs,how:'衝撃の応力'}}
 // P 貫徹力・los 残っている見通し厚さ・pit すでに掘れている深さ(どれも m RHA)。戻り値:steps 層ごとの結果、used 使った貫徹力、dep 物理の深さ(m)、by 止まった理由
-function layRun(g,p,P,los,pit,cs,melee,ce,KEt){const t=st.tg,ks=g===TG[t]?layKeys(t):null;if(!ks)return null;const Ls=g.layers||[[t==='panther'?'RHA '+Math.round(g.thick*1000)+' mm':'RHA',g.thick*1000,7850,1,1]],kk=ce?4:3,ws=Ls.map((l,i)=>ks[i]?l[1]*l[kk]:0),W=ws.reduce((a,x)=>a+x,0),L0=los+(los>0?pit:0),steps=[];
+function layRun(g,p,P,los,pit,cs,melee,ce,KEt){const t=st.tg,ks=g===TG[t]?layKeys(t):null;if(!ks)return null;const Ls=g.layers||[[g.mat?g.name:t==='panther'?'RHA '+Math.round(g.thick*1000)+' mm':'RHA',g.thick*1000,7850,1,1]],kk=ce?4:3,ws=Ls.map((l,i)=>ks[i]?l[1]*l[kk]:0),W=ws.reduce((a,x)=>a+x,0),L0=los+(los>0?pit:0),steps=[];
   const single=ks.filter(k=>k).length===1||g.car,hot=p.Tw||0;let used=0,dep=0,skip=los>0?pit:Infinity,by=null,v=p.v;
   for(let i=0;i<Ls.length;i++){const mm=Ls[i][1]/1000,full=W>0?L0*ws[i]/W:0;if(!ks[i]||!(full>0)||skip>=full-1e-12){dep+=mm;skip-=full;continue}
     const f0=skip>0?skip/full:0,need=full*(1-f0);skip=0;const k=ks[i],mg=matGrade(k);v=ce||!(P<Infinity)?p.v:p.v*Math.sqrt(Math.max(0,1-used/P));
-    const G=gateAt(p,v,k,cs);let how=G.how,Pg=G.P;if((p.sPush||0)>Pg){Pg=p.sPush;how='押し当てる圧力'}const gt=gateQ(Pg),Tl=MAT[k].Tm||T_LIM[k]||1800,heat=hot>=Tl,x={i,k,nm:Ls[i][0],unk:Ls[i][0]==='未知の装甲',P:Pg,how:heat?'刃・噴流の熱':how,gt,ga:gt[2],mg,v,need,heat};steps.push(x);
-    if(!(gt[2]>=mg||heat||p.v/C>=.1)){const Gf=MTG[k],r0=st.cat==='kin'||st.cat==='melee',A0=single&&steps.length===1&&r0?((cum[t]||{})['fA'+(g.car?st.part:'')]||0):0,A=(g.fort?2*(g.Rb||1):1)*mm,Ec=Gf>0?Math.max(0,A-A0)*Gf/K_FR:Infinity,Er=KEt*(P<Infinity?Math.max(0,1-used/P):1);x.Ec=Ec;
+    const G=gateAt(p,v,k,cs);let how=G.how,Pg=G.P;if((p.sPush||0)>Pg){Pg=p.sPush;how='押し当てる圧力'}const gt=gateQ(Pg),Tl=MAT[k].Tm||(MAT[k].m||{}).Tm||T_LIM[k]||1800,heat=hot>=Tl,x={i,k,nm:Ls[i][0],unk:Ls[i][0]==='未知の装甲',P:Pg,how:heat?'刃・噴流の熱':how,gt,ga:gt[2],mg,v,need,heat};steps.push(x);
+    if(!(gt[2]>=mg||heat||p.v/C>=.1)){const Gf=MTG[k],r0=st.cat==='kin'||st.cat==='melee',A0=single&&steps.length===1&&r0?((cum[t]||{})['fA'+(g.car?st.part:'')]||0):0,A=(g.fort?2*(g.Rb||1):1)*mm,Ec=Gf>0?(A0<A?A-A0:A)*Gf/K_FR:Infinity,Er=KEt*(P<Infinity?Math.max(0,1-used/P):1);x.Ec=Ec;
       if(v<3000&&Er>=Ec){x.end='split';used=P<Infinity?used+(P-used)*(Er>0?Ec/Er:0):used;dep+=mm;continue}
       x.end='gate';by='gate';dep+=mm*f0;break}
     if(P-used>=need){x.end='pass';if(P<Infinity)used+=need;dep+=mm;continue}
@@ -799,7 +803,7 @@ function layRun(g,p,P,los,pit,cs,melee,ce,KEt){const t=st.tg,ks=g===TG[t]?layKey
   return{steps,used,dep,by,last:steps[steps.length-1]||null,first:steps[0]||null,split:steps.some(x=>x.end==='split')}}
 const layNm=x=>x.unk?'未知の装甲':x.nm.replace(/\(.*\)$/,'');
 function layRow(r){const L=r.lay;if(!L||!L.steps.length||r.rico)return null;const W={pass:'抜ける',split:'割れて抜ける',depth:'深さが足りずに止まる',gate:'門で止まる'},C0={pass:'#5ee07a',split:'#ffd24a',depth:'#ff8f8f',gate:'#ff8f8f'};
-  return['層ごとの判定',L.steps.map(x=>`${layNm(x)} <span style="color:${C0[x.end]}">${W[x.end]}</span><small>${x.unk?'門 ? ⋅ 厚さ ?':`門 ${x.ga>=11?1+Math.log(x.P/5e6)/Math.log(3)-x.mg<STAR_GAP?10:x.gt[0]:x.ga} ${x.ga>=x.mg?'≥':'&lt;'} 材質 ${x.mg}(${x.heat?'熱で開く':fP(x.P)})`+(x.end==='gate'||x.end==='split'?(x.Ec<Infinity?` ⋅ 割るのに要る ${fE(x.Ec)}`:''):` ⋅ ${sci(x.need*1000)} mm RHA`)} ⋅ ${fV(x.v)} で当たる</small>`).join('')]}
+  return['層ごとの判定',L.steps.map(x=>`${layNm(x)} <span style="color:${C0[x.end]}">${W[x.end]}</span><small>${x.unk?'門 ? ⋅ 厚さ ?':`門 ${x.ga>=11?1+Math.log(x.P/5e6)/Math.log(3)-x.mg<STAR_GAP?10:x.gt[0]:x.ga} ${x.ga>=x.mg?'≥':'&lt;'} 材質 ${x.mg}(${x.heat?'熱で開く':fP(x.P)})`+(x.end==='gate'||x.end==='split'?(x.Ec<Infinity?` ⋅ 割るのに要る ${fE(x.Ec)}`:''):(x.whip?` ⋅ 抜けるかは弾道限界の直径で決まる`:TG[st.tg].mat?` ⋅ 厚さ ${fL(x.need)}`:` ⋅ ${sci(x.need*1000)} mm RHA`))} ⋅ ${x.cloud?'破片の雲が当たる':fV(x.v)+' で当たる'}</small>`).join('')]}
 function plateKin(g,p,melee,ang,ce){if(g.mat)return matKin(g,p,melee,ang,ce);const ang0=ang;if(g.slope)ang=Math.min(89.5,Math.acos(Math.cos(g.slope*Math.PI/180)*Math.cos(ang*Math.PI/180))*180/Math.PI);const N=st.N,v0=p.v,b0=v0/C,v=v0,KE=(b0<1e-3?.5*p.m*v*v:(1/Math.sqrt(1-b0*b0)-1)*p.m*C*C),KEt=KE*N,cs=Math.max(Math.cos(ang*Math.PI/180),.02),los=Math.max(0,(ce?g.effCE:g.effKE)/cs*(cum[st.tg]&&cum[st.tg].brittle&&!ce?.8:1)-pitOf(g,ce)),pit0=pitOf(g,ce);
   const vapI=!ce&&!p.ub&&(.5*v*v*cs*cs>=VK*p.hv||b0>=.1),KEx=b0<1e-3?.5*p.m*v*v:(1/Math.sqrt(1-b0*b0)-1)*p.m*C*C,P0=vapI?Math.max(.6*Math.cbrt(KEx/4.5e9)*(p.kc||1),Math.min(penRHA(p,v),p.L/100*Math.sqrt(p.rho/7.85))):penRHA(p,v),sl=slatF(g,p,v,cs,ce,melee,P0),P=Math.min(p.inert&&v>0?Infinity:P0*sl.f*eraK(g,p,v,ce,melee,b0)*(p.slw?Math.pow(cs,p.slw):1),p.stream?streamCap(KEx*N,p.D):p.penCap||Infinity),long=p.L/p.D*10>=10,thc=melee?55:ricoAng(p,v,g),rel=b0>=.1,rico=!vapI&&!rel&&ang>=thc&&P<los*2&&!(g.car&&g.cz&&g.cz.key==='glass'&&ang<82),lay=layRun(g,p,P,los,pit0,cs,melee,ce,KEt),pass=!rico&&(lay?!lay.by:P>=los),D=p.D/1000;
   const rp=p.rho*1000,q=rp*v*v,r={v,KE:KEt,q,qn:q*cs*cs,ang,tier:apTier(p,v,q),kind:'kin',melee,dmgE:0,gain:0,disk:0,ret:0,rico,pass,defl:false,thc,penmm:P*1000,losmm:los*1000,physmm:g.thick/cs*1000,ce:!!ce,Pdef:g.Y,rel,slat:sl.on?sl:null};
@@ -820,10 +824,17 @@ function whippleKin(g,p,melee,ang){const N=st.N,v=p.v,b=v/C,KE=b<1e-3?.5*p.m*v*v
     d=Math.cbrt(6*p.m*1000/(Math.PI*rp)),dLow=vv=>Math.pow((g.tw*Math.sqrt(g.sig/40)+g.tb)/(.6*cs**(5/3)*Math.sqrt(rp)*vv**(2/3)),18/19),
     dHigh=vv=>3.918*g.tw**(2/3)*rp**(-1/3)*2.7**(-1/9)*(vv*cs)**(-2/3)*g.S**(1/3)*(g.sig/70)**(1/3),Vn=V*cs,
     dc=Vn<=3?dLow(V):Vn>=7?dHigh(V):dLow(3/cs)+(dHigh(7/cs)-dLow(3/cs))*(Vn-3)/4,reg=Vn<=3?'弾道領域(弾は砕けない)':Vn>=7?'超高速領域(弾はバンパーで蒸発・粉砕)':'破砕領域(弾がバンパーで砕け始める)';
-  const pass=d>=dc,q=rp*1000*v*v,shat=Vn>3&&!p.ub,r={v,KE:KEt,q,qn:q*cs*cs,ang,tier:apTier(p,v,q),kind:'kin',melee,dmgE:0,gain:0,disk:0,ret:0,rico:false,defl:false,thc:90,why:'薄い板なので跳弾の判定はしない',Pdef:g.Y,pass,whip:{d,dc,reg},cloud:shat&&!pass,vapI:shat};
-  r.depth=pass?g.thick:(shat?.102:.104);r.lost=Math.min(g.M,KEt/1.1e7*(shat?.3:.05)+(pass?2700*Math.PI*(d/200)**2*.006*N:0));
+  // 層ごと:バンパー → 後壁。門は板ごとに見る(後壁には残りの速さか、破片の雲で当たる)。後壁を抜けるかは弾道限界式のまま
+  const shat=Vn>3&&!p.ub,eq=d>=dc,lay=layRun(g,p,penRHA(p,v),g.effKE/cs,0,cs,melee,false,KEt);
+  if(lay){let w=lay.steps.find(x=>x.i===2);const b0=lay.steps[0],stop0=b0.end==='gate'||b0.end==='depth'&&!eq&&!shat;
+    if(!stop0){if(b0.end==='depth')b0.end='pass';if(!w){w={...b0,i:2,nm:g.layers[2][0]};lay.steps.push(w)}
+      if(shat||w.end!=='gate'&&w.end!=='split'){w.end=eq?'pass':'depth';w.whip=1;w.cloud=shat}
+      lay.split=lay.steps.some(x=>x.end==='split');lay.last=w;lay.by=w.end==='gate'||w.end==='depth'?w.end:null}}
+  const pass=lay?!lay.by:eq,atB=!!lay&&lay.steps.length===1&&!!lay.by,q=rp*1000*v*v,r={v,KE:KEt,q,qn:q*cs*cs,ang,tier:apTier(p,v,q),kind:'kin',melee,dmgE:0,gain:0,disk:0,ret:0,rico:false,defl:false,thc:90,why:'薄い板なので跳弾の判定はしない',Pdef:g.Y,pass,whip:{d,dc,reg},cloud:shat&&!pass,vapI:shat};
+  if(lay)r.lay=lay;r.depth=pass?g.thick:atB?(lay.by==='gate'?0:Math.min(lay.dep,.002)):lay&&lay.by==='gate'?.102:(shat?.102:.104);if(atB){r.vapI=false;r.cloud=false}r.lost=atB&&lay.by==='gate'?0:Math.min(g.M,KEt/1.1e7*(shat?.3:.05)+(pass?2700*Math.PI*(d/200)**2*.006*N:0));
   r.state=pass?(shat?'弾の破片の雲が後壁を破り、内部に届く':'弾が両方の板を撃ち抜いて内部に届く'):(shat?'弾はバンパーで砕けて蒸発し、破片の雲がすき間で広がって後壁に受け止められる':'弾は後壁で止まる');
-  r.head0=pass?'貫通':'防いだ';r.line0=pass?'(与圧区画に穴が開いた)':shat?'(破片の雲を受け止めた)':'(後壁で止めた)';r.att=pass?'中の空気が抜け始める':'—';
+  if(atB)r.state=lay.by==='gate'?`バンパーの門(材質 ${lay.last.mg} ${MG_L[lay.last.mg]})に届かず、表面で止まる`:'弾はバンパーの板で止まる';else if(lay&&lay.by==='gate')r.state='弾はバンパーを抜けたが、遅くなって後壁の門に届かず、そこで止まる';else if(lay&&lay.split&&pass)r.state='門には届かないが、エネルギーで板を割って抜ける';
+  r.head0=pass?(lay&&lay.split?'破断':'貫通'):atB&&lay.by==='gate'?'無傷':'防いだ';r.line0=atB?'(バンパーで止めた)':pass?'(与圧区画に穴が開いた)':shat?'(破片の雲を受け止めた)':'(後壁で止めた)';r.att=pass?'中の空気が抜け始める':'—';
   surfT(g,r,p,melee);return r}
 function plateSim(g,p,c){const ang=st.ang;let r;
   if(c==='kin'&&p.comp){const cp=p.comp,sc=p.m/cp.m0,N=st.N,parts=[];let base=null;
@@ -832,6 +843,7 @@ function plateSim(g,p,c){const ang=st.ang;let r;
     if(cp.frag){const fr=cp.frag,f=cp.fdir?1:Math.min(.5,g.A/(4*Math.PI*cp.r*cp.r)),n=Math.max(1,Math.round(fr.total*sc*f/fr.m)),sv=st.N;st.N=n*sv;let rf;try{rf=plateKin(g,Object.assign({},fr,{v:fr.v+.5*p.v}),false,ang)}finally{st.N=sv}rf.pname=cp.fragName||'破片';rf.nfrag=n*sv;parts.push(rf);if(!base)base=rf}
     r=Object.assign({},base);r.parts=parts;r.comp=1;r.era=parts.map(x=>x.era).find(x=>x)||null;r.KE=parts.reduce((a,x)=>a+(x.KE||0),0);r.lost=Math.min(g.M,parts.reduce((a,x)=>a+(x.lost||0),0));r.blastE=rb.KE*rb.cpl;r.mcomp=0;
     r.pass=parts.some(x=>x.pass);r.head0=r.pass?'貫通':'非貫通';r.line0=g.mat?(g.mat.liq?(r.pass?'(水柱が上がった)':'(水しぶきが上がった)'):r.pass?`(${g.name}に穴が開いた)`:`(${g.name}は耐えた)`):r.pass?'(装甲板に穴が開いた)':'(装甲板は耐えた)';
+    if(r.pass&&parts.every(x=>!x.pass||x.lay&&x.lay.split)){r.head0='破断';r.line0=g.mat?`(${g.name}が割れて分かれた)`:'(装甲板が割れた)'}
     r.state='信管が作動して炸裂し、弾体は破壊される。'+(JT(cp)?`${JN(cp)}:${base.penmm.toFixed(0)} mm侵徹`:`爆圧で約${(he*1000).toFixed(0)} mm相当`);return r}
   if((c==='kin'||c==='melee')&&g.whipple&&!p.comp)return whippleKin(g,p,c==='melee',ang);
   if(c==='kin'||c==='melee')return plateKin(g,p,c==='melee',ang);
