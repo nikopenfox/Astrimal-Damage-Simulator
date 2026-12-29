@@ -358,7 +358,7 @@ const TG={
   lich:{name:'リッチ',type:'deg',Rb:.1,gs:4e11,vesc:.7*C,Ts:28800,P:1e34,K:1e34,lam:1e-14,A:.03,Ed:1e22,av:['D4','b-d',20],col:'var(--lic)',bar:['n','DEGENERATE'],Mref:1e10}
 };
 for(const k in TG){const g=TG[k];g.mls=k==='lich'?.3*C*C:.5*g.vesc**2;if(g.type==='gas')g.Ed=g.M*g.mls;g.Tesc=MP*Math.min(g.vesc,C)**2/(3*KB)}
-const PARTS={water:[['ブロック(厚さ1 m)',1]],ice:[['ブロック(厚さ1 m)',1]],ice6:[['ブロック(厚さ1 m)',1]],diamond:[['ブロック(厚さ1 m)',1]],whip:[['正面',.106]],mbt:[['砲塔正面',.64]],fort:[['真上から(深さ約30 m の司令室)',28]],mount:[['中腹を水平に(見通し約2 km)',2000]],t72b:[['砲塔正面',.85]],human:[['胴体',.25,0,2000],['四肢(太もも)',.1,0,8000],['頭',.18,0,300]],giant:[['胴体',.25*1176,0,2000],['四肢(太もも)',.1*1176,0,8000],['頭',.18*1176,0,300]],plate:[['正面',.1]],panther:[['車体前面(RHA 80 mm・傾斜55°)',.08,55,.3],['車体側面(RHA 40 mm)',.04,0,.6]],anti:[['胴体',.6],['四肢',.12],['頭',.45]],siril:[['胴体',.9],['四肢',.18],['頭',.6]],ansel:[['胴体',1.2],['胴体(コア直撃)',1.2,1],['四肢',.3],['しっぽ',.5]],alsira:[['胴体',.5],['頭',.4],['目',.4]],lich:[['胴体',.2],['翼',.1],['頭',.15]]};
+const PARTS={water:[['ブロック(厚さ1 m)',1]],ice:[['ブロック(厚さ1 m)',1]],ice6:[['ブロック(厚さ1 m)',1]],diamond:[['ブロック(厚さ1 m)',1]],whip:[['正面',.106]],mbt:[['砲塔正面',.64]],fort:[['真上から(深さ約30 m の司令室)',28]],mount:[['中腹を水平に(見通し約2 km)',2000]],t72b:[['砲塔正面',.85]],human:[['胴体',.25,0,2000],['四肢(太もも)',.1,0,8000],['頭',.18,0,300]],giant:[['胴体',.25*1176,0,2000],['四肢(太もも)',.1*1176,0,8000],['頭',.18*1176,0,300]],plate:[['正面',.1]],panther:[['車体前面(RHA 80 mm・傾斜55°)',.08,55,.3],['車体側面(RHA 40 mm)',.04,0,.6]],anti:[['胴体',.6],['四肢',.12],['頭',.45]],siril:[['胴体',.9],['四肢',.18],['頭',.6],['胴体(腕ごし)',.9,0,.18]],ansel:[['胴体',1.2],['胴体(コア直撃)',1.2,1],['四肢',.3],['しっぽ',.5],['胴体(腕ごし)',1.2,0,.3]],alsira:[['胴体',.5],['頭',.4],['目',.4]],lich:[['胴体',.2],['翼',.1],['頭',.15]]};
 const CATS=[['astr','星の子'],['kin','弾体'],['melee','近接'],['heat','熱・ビーム'],['cool','冷却'],['exp','爆発'],['anti','反物質'],['neu','ニュートリノ']];
 const STEEL={G:1900,rho:MAT.steel.rho/1000,Y:MAT.steel.Y,hv:7e6,c:5900,mA:56,Tm:MAT.steel.Tm,Tv:MAT.steel.Tv},W={G:3e4,rho:MAT.w.rho/1000,Y:MAT.w.Y,hv:4.5e6,c:5200,mA:184,Tm:MAT.w.Tm,Tv:MAT.w.Tv},FLESH={G:1e4,rho:MAT.flesh.rho/1000,Y:MAT.flesh.Y,hv:2.5e6,c:1600,mA:7,Tm:MAT.flesh.Tm,Tv:1000},BLADE={...STEEL,Y:MAT.steel.Yb,eb:7e6},FSB={G:1e4,rho:MAT.fst.rho/1000,Y:MAT.fst.Yb,hv:7e6,c:5900,mA:56,Tm:MAT.fst.Tm,Tv:MAT.fst.Tv,eb:7e6},WIB={G:1e5,rho:MAT.wi.rho/1000,Y:MAT.wi.Yb,hv:7e6,c:5900,mA:56,Tm:MAT.wi.Tm,Tv:MAT.wi.Tv,eb:7e6},BONE={...FLESH,G:800,Y:MAT.bone.Yf,eb:2.5e6,zc:6.65e6};
 // 星の子の攻撃:[名前, 基本カテゴリ, 通常, フルパワー(任意), 説明]
@@ -485,10 +485,11 @@ function avRows(r,g,t,av){const H=`<button type="button" class="vcq avq" data-av
   if(star&&kin&&r.limb){const qa=r.qn!=null?r.qn:r.q,ga=gateQ(qa),mg=gStep(1e8),pen=r.penmm||0,los=r.losmm||0,thr=pen>=los;
     R.push(['門 - 動圧 vs 材質',badge(ga)+' → 材質 '+badge([String(mg),'b-av',mg])+H+`<small>${fP(qa)} vs ${MG_L[mg]}(四肢・板状のプラズマ) ⋅ ${ok(ga[2]>=mg)}</small>`+A]);
     R.push(['深さ - 貫徹力 vs 厚さ',fMM(pen)+' → '+fMM(los)+`<small>${ok(thr)} ⋅ AP${r.tier[0]}(四肢は 🛡️ の板として扱う)</small>`]);
-    R.push(['結果',resCls(r)]);return R}
+    const c=r.lay&&r.lay.by==='gate'?'無傷':resCls(r);{const lr=starRow(r);if(lr)R.push(lr)}R.push(['結果',c+(c==='無傷'?`<small>${MG_L[mg]} に届かず</small>`:'')]);return R}
   if(star&&kin){const qa=r.qn!=null?r.qn:r.q,ga=gateQ(qa),m=p.m>0?p.m*st.N:0,e=m?r.KE/m:.5*r.v*r.v,es=.5*g.vesc*g.vesc;
     R.push(['門 - 動圧 vs 装甲等級',badge(ga)+' → '+badge(av)+H+`<small>${fP(qa)} ⋅ ${ga[2]>=av[2]?'届く(芯まで入り込める)':'届かない(浅い所で止まる)'}</small>`+A]);
-    R.push(['門 - 1 kgあたりのエネルギー',`${fE(e)}/kg → ${fE(es)}/kg<small>脱出のエネルギー ⋅ ${e>=es?'届く(×'+sci(e/es)+'。質量を飛ばせる)':'届かない(1/'+sci(es/e)+'。質量は飛ばない)'}</small>`]);{const cr=crushStar(r,g);if(cr)R.push(['弾',(cr.shat?'砕けた':'潰れた')+`<small>${cr.gas?'止まるまでに受ける圧力':'変形しない壁への衝撃の応力'} ${fP(cr.P)} が弾の強度 ${fP(p.Y)} の ×${sci(cr.k)}(慣性で潰れる)</small>`])}return R}
+    R.push(['門 - 1 kgあたりのエネルギー',`${fE(e)}/kg → ${fE(es)}/kg<small>脱出のエネルギー ⋅ ${e>=es?'届く(×'+sci(e/es)+'。質量を飛ばせる)':'届かない(1/'+sci(es/e)+'。質量は飛ばない)'}</small>`]);{const cr=crushStar(r,g);if(cr)R.push(['弾',(cr.shat?'砕けた':'潰れた')+`<small>${cr.gas?'止まるまでに受ける圧力':'変形しない壁への衝撃の応力'} ${fP(cr.P)} が弾の強度 ${fP(p.Y)} の ×${sci(cr.k)}(慣性で潰れる)</small>`])}
+    {const lr=starRow(r);if(lr)R.push(lr);if(!g.anti&&!(r.mc>0)){const no=!(r.lost>0),x=r.lay&&r.lay.last,c=r.defl?'無傷':no&&!r.pass&&!r.rico?'無傷':r.rico?'跳弾':r.pass?'貫通':'非貫通';R.push(['結果',c+(r.armStop?`<small>${x.end==='gate'?MG_L[x.mg]+' に届かず':'腕で止まり、胴体に届かない'}</small>`:r.defl?'<small>ガードの 90 GPa に届かず</small>':no?`<small>${r.pass?'抜けるが、':''}1 kgあたりのエネルギーが脱出のエネルギーに届かず、質量は減らない</small>`:`<small>${fM(r.lost)} が飛ぶ</small>`)])}}return R}
   if(star&&heat){const Te=MP*g.vesc*g.vesc/(3*KB);R.push(['門 - 温度 vs 脱出温度',`${fK(r.T)} → ${fK(Te)}`+H+`<small>${ok(r.T>=Te)}(${r.T>=Te?'質量を飛ばせる':'質量は飛ばない'})</small>`+A]);return R}
   const mk=tgMat(t),hum=g.type==='human',cs=Math.max(Math.cos((r.ang||0)*Math.PI/180),.02);
   // ---- 生物(人間・巨ケモ):外側は皮膚(Unresisting)。門はほぼ必ず開くので「門なし」と出し、体の中の骨で門が効くときだけ名前を出す
@@ -597,6 +598,38 @@ function applyArm(){const g=TG[st.tg];if(g&&g.ship){shipArm(g,st.tg);return}if(!
 const VK=4;
 const defAV=g=>g.avc&&part()[2]?g.avc:g.av;
 
+// ---- 星の子の層ごとの判定(2026-12-29):弾道に沿って少しずつ進め、層ごとに①入り込めるか(今の動圧 vs その深さの圧力)②質量を食われて止まらないか(層の密度×長さ)③質量を飛ばせるか(そのときの1 kgあたりのエネルギー vs 層の脱出エネルギー)を見る。
+// 固体のまま進む弾は抵抗(Cd 0.3)で遅くなり、削れながら進む弾は √(層の密度/弾の密度)×道のりだけ長さを失う(速さは変わらない)。④弾が熱で溶けて混ざれば、そこで止まる
+const SLN={siril:['光球','外層','内層','コア'],anti:['光球','外層','内層','コア'],ansel:['外層','縮退コア']};
+function starLays(g){if(!ovr&&/四肢/.test((part()||[''])[0])){const Pn=d=>g.limbRHA?0:g.Pc*Math.pow(Math.min(1,d/g.R),g.n);return{n:1,at:()=>0,P:Pn,rho:()=>g.rho,T:d=>g.Ts+(g.Tc-g.Ts)*Math.min(1,d/g.R)**2,mls:()=>g.mls,dq:g.limbRHA?null:q=>g.R*Math.pow(q/g.Pc,1/g.n)}} // 四肢は平均密度の板
+  if(g.Pc){const k=.6*1.67e-27/KB,Tn=d=>g.Ts+(g.Tc-g.Ts)*Math.min(1,d/g.R)**2,Pn=d=>g.Pc*Math.pow(Math.min(1,d/g.R),g.n),rc=(g.anti?1.5e5:1.1e5)*(g.rhoC||1);
+    return{n:4,at:d=>{const u=d/g.R;return u<.04?0:u<.4?1:u<.89?2:3},P:Pn,rho:d=>d>=.89*g.R?rc:Pn(d)*k/Tn(d),T:Tn,mls:()=>g.mls,dq:q=>q>=g.Pc?Infinity:g.R*Math.pow(q/g.Pc,1/g.n)}}
+  const rc=1e8*(g.rhoC||1),mc=2.5*g.Pcore/1e8;return{n:2,core:1,at:(d,z)=>z?1:0,P:(d,z)=>z?g.Pcore:g.Penv,rho:(d,z)=>z?rc:g.rho,T:d=>g.Ts+(g.Tc-g.Ts)*Math.min(1,d/g.Rb)**2,mls:i=>i?mc:g.mls,dq:null}}
+// 戻り値:steps 層ごと、dep 深さ(m、面に垂直)、by 止まった理由(gate/depth/heat)、Edep 体に入った割合、dmg・lost 弾の運動エネルギー1 Jあたり
+function starRun(g,p,v0,q0,T,cs,dmax,core,rel,En,eK,ve){const Y=starLays(g),L=p.L/100,D=p.D/1000,A=Math.PI*D*D/4,rp=p.rho*1000,e0=.5*v0*v0,n=600,sg=j=>j<=n/2?T/2*(j/(n/2))**2:T-T/2*((n-j)/(n/2))**2,steps=[],nm=SLN[g.Pc?(g.anti?'anti':'siril'):'ansel'],off=g.Pg&&st.guard?1:0;
+  const XR=rel?1000*Math.max(1,1+2*Math.log10(En/1000)):0,SB=5.670e-8,As=Math.PI*D*L+A,hv=p.hv||6e6,melt=!rel&&!p.ub&&e0<VK*hv,Em=p.m*(500*((p.Tm||1800)-300)+2.5e5),Ev=p.m*hv,Lh=L*Math.sqrt(rp/g.rho);
+  let k=1,le=L,col=0,f=1,s=0,by=null,Ein=0,sm=null,svp=null,ero=false,cur=null,Edep=0,dmg=0,lost=0,X=0,vapEnd=false;
+  const dn=x=>dmax*(1-Math.abs(1-2*x/T)),put=(i,df,j=i)=>{const e=eK*k*k,ml=Y.mls(j),d=etaE(e,ml)*df;cur.E+=df;Edep+=df;dmg+=d;lost+=d/ml;cur.lost+=d/ml};
+  const zone=(x,d)=>core&&Math.abs(x-T/2)<g.coreR/cs;
+  for(let j=0;j<n;j++){const ds=sg(j+1)-s,xm=s+ds/2,z=zone(xm,0),i=Y.at(dn(xm),z);
+    if(!cur||cur.b!==i){const o=steps.find(y=>y.b===i);if(o){cur=o;cur.back=1}else{cur={i:i+off,b:i,nm:Y.n===1?'四肢':nm[i],star:1,q:q0*k*k,v:v0*k,e:eK*k*k,mls:Y.mls(i),P0:Y.P(dn(s),z),P1:0,len:0,col:0,E:0,lost:0,end:'pass'};steps.push(cur)}}
+    const q=q0*k*k,d1=dn(s+ds),Pn=Math.max(Y.P(d1,z),Y.dq?Y.P(dn(s),z):0);let st1=ds;cur.P1=Math.max(cur.P1,Pn);
+    // ①入り込めるか:深さが増える向きだけで見る(抜けるときは圧力が下がる)
+    if(q<Pn&&(!Y.dq||d1>dn(s))){if(Y.dq){const dq=Y.dq(q),dd=(d1-dn(s))/ds;st1=cl((dq-dn(s))/dd,0,ds)}else st1=0;by='gate'}
+    const ro=Y.rho(dn(s+st1/2),z);let stp=st1;
+    if(rel){const dx=ro*st1;if(col+dx>=XR&&!p.inert){stp=(XR-col)/ro;by='depth'}const f1=Math.exp(-(col+ro*stp)/XR);put(i,f-f1);f=f1;col+=ro*stp}
+    else{ero=.5*ro*v0*v0*k*k>p.Y;if(ero){const c1=Math.sqrt(ro/rp),u=Math.min(stp,le/c1);if(u<stp||u*c1>=le){stp=u;by='depth'}const l1=Math.max(0,le-u*c1);put(i,f*(1-l1/le));f*=l1/le;le=l1}
+      else{const h=Math.exp(-.3*ro*A*stp/(2*p.m));put(i,f*(1-h*h));f*=h*h;if(!p.inert)k*=h}
+      if(melt&&f>0){const d=dn(s+stp/2);Ein+=SB*Y.T(d)**4*As*stp/Math.max(v0*k,1e-9);if(sm===null&&Ein>=Em)sm=s+stp;if(svp===null&&Ein>=Ev)svp=s+stp;if(sm!==null&&!ero&&by===null){const end=Math.min(sm+Lh,svp===null?Infinity:svp);if(s+stp>=end-1e-12){stp=Math.max(0,end-s);by='heat';vapEnd=svp!==null&&svp<=sm+Lh}}}}
+    s+=stp;cur.len+=stp;cur.col+=ro*stp;if(by){cur.end=by;break}}
+  if(by&&f>0){put(cur.b,f,by==='gate'&&Y.core?0:cur.b);f=0} // 縮退コアの表面で止められたら、エネルギーは手前の外層を飛ばす
+  return{star:1,steps,by,last:cur,first:steps[0],s,dep:by?Math.min(s,T)*cs:T*cs,Edep,dmg,lost,sm,vapEnd,coreE:(steps.find(x=>g.Pcore&&x.b===1)||{E:0}).E}}
+const SEND={pass:['抜ける','#5ee07a'],gate:['圧力に押し返されて止まる','#ff8f8f'],depth:['質量を使い切って止まる','#ff8f8f'],heat:['熱で溶けて止まる','#ff8f8f']};
+function starRow(r){const L=r.lay;if(!L||!L.steps.length||r.rico||r.defl||r.mc>0)return null;return['層ごとの判定',L.steps.map(x=>{if(!x.star)return`${x.nm} <span style="color:${x.end==='pass'?'#5ee07a':'#ff8f8f'}">${x.end==='pass'?'抜ける':x.end==='gate'?'門で止まる':'深さが足りずに止まる'}</span><small>門 ${x.ga} ${x.ga>=x.mg||x.heat?'≥':'&lt;'} 材質 ${x.mg}(${x.heat?'熱で開く':fP(x.P)})${x.end==='gate'?'':` ⋅ ${sci(x.need*1000)} mm RHA`} ⋅ ${fV(x.v)} で当たる</small>`;
+    const m=x.e>=x.mls;return`${x.nm} <span style="color:${SEND[x.end][1]}">${SEND[x.end][0]}</span>${x.back&&x.end!=='pass'?'(抜けていく側で)':''}<small>入り込む:${fP(x.q)} ${x.end==='gate'?'&lt;':'≥'} ${fP(x.P1)}${x.end==='gate'&&TG[st.tg].Pc?'(層の途中でつり合う)':''}<br>質量を飛ばす:${fE(x.e)}/kg ${m?'≥':'&lt;'} ${fE(x.mls)}/kg${x.lost>0?`(${x.lost*(r.KEb||r.KE)>=(TG[st.tg].M||Infinity)?'全身が':fM(x.lost*(r.KEb||r.KE))+' '}飛ぶ)`:''}<br>${x.col>0?`通った重さ ${sci(x.col/10)} g/cm² ⋅ `:''}受けたエネルギー ${sci(x.E*100)}% ⋅ ${fV(x.v)} で入る</small>`}).join('')]}
+// 四肢:🛡️の板(材質 3 Medium・mm RHA)としての門→深さ。戻り値の k = 抜けたあとの速さの割合
+function limbRun(g,p,th,melee,ang){const cs=Math.max(Math.cos(ang*Math.PI/180),.02),gp={name:g.name+'の四肢',type:'plate',thick:th,effKE:g.limbRHA,effCE:g.limbRHA,rho:Math.max(g.rho,1),Y:1e8,M:Math.max(g.rho,1)*th,A:1,Ts:g.Ts},rp=plateKin(gp,p,melee,ang,false),P=Math.max(.5*p.rho*1000*p.v*p.v*cs*cs,p.sPush||0),gt=gateQ(P),mg=gStep(1e8),heat=(p.Tw||0)>g.Ts,los=rp.losmm/1000,pen=rp.penmm/1000,ok=gt[2]>=mg||heat||p.v/C>=.1,ps=ok&&rp.pass;
+  return{rp,ps,ok,k:ps?(pen<Infinity?Math.sqrt(Math.max(0,1-los/pen)):1):0,x:{i:-1,nm:'四肢',P,gt,ga:gt[2]>=11?gt[0]:gt[2],mg,heat,v:p.v,need:los,end:!ok?'gate':ps?'pass':'depth'}}}
 function kinetic(g,p,melee){
   const m=p.m,N=st.N,v0=p.v,b0=v0/C;let KE=b0<1e-3?.5*m*v0*v0:(1/Math.sqrt(1-b0*b0)-1)*m*C*C;
   if(st.far&&!melee)KE+=m*g.mls;
@@ -630,16 +663,10 @@ function kinetic(g,p,melee){
     r.Pdef=st.guard&&g.Pg?Math.max(g.Pg,Pmax):Pmax;
     if(r.defl){r.depth=0;r.Edep=0;r.state=r.state||'弾かれる(無傷)';r.ret=KEt}
     else if(r.rico){r.depth=0;r.Edep=KEt*cs2;r.vout=v*Math.sin(ang*Math.PI/180);const et=etaE(eK*cs2,g.mls);r.dmgE=et*r.Edep;r.lost=r.dmgE/g.mls;r.ret=r.Edep-r.dmgE;r.state=(r.state&&r.state!=='溶けて一部蒸発'?r.state+'。':'')+'跳弾して '+fV(r.vout)+' で飛び去る'}
-    else{let dl;const T=th/cs;
-      if(rel){dl=1000*Math.max(1,1+2*Math.log10(En/1000))/g.rho;
-        if(core){r.depth=th/2;r.Edep=KEt;r.hitCore=1}else{r.depth=Math.min(dl,T)*cs;r.pass=dl>T;r.Edep=KEt*(1-Math.exp(-T/dl))}}
-      else{const ero=.5*g.rho*v*v>p.Y;dl=ero?L*Math.sqrt(rp/g.rho):2*m/(.3*g.rho*A)*Math.log(Math.max(v/50,1.0001));
-        let dpp=dp/cs;const lim0=Math.min(dpp,dl,T*1.0001);
-        if(!ero&&!p.ub&&e<VK*p.hv){const SB=5.670e-8,As=Math.PI*D*L+A,Em=m*(500*((p.Tm||1800)-300)+2.5e5),Ev=m*p.hv,Rr=g.R||g.Rb,Lh=L*Math.sqrt(rp/g.rho),n=400,ds=lim0/n;let Ein=0,sm=null,sv=null;
-          for(let i=1;i<=n;i++){const sx=i*ds,dN=sx*cs,Tl=g.Ts+(g.Tc-g.Ts)*Math.min(1,dN/Rr)**2;Ein+=SB*Tl**4*As*ds/v;if(sm===null&&Ein>=Em)sm=sx;if(Ein>=Ev){sv=sx;break}}
-          if(sm!==null){const end=Math.min(lim0,sm+Math.min(Lh,(sv===null?Infinity:sv)-sm));if(end<lim0-1e-9){dpp=end;dl=Math.max(dl,end);r.thermal=1;r.meltD=sm*cs;r.fluidL=(end-sm)*cs;r.vapEnd=sv!==null&&sv<=sm+Lh}}}
-        const d=Math.min(dpp,dl);r.pass=d>=T;r.depth=Math.min(d,T)*cs;r.Edep=r.pass?KEt*(ero?Math.min(1,T/dl):1-Math.exp(-2*T/(2*m/(.3*g.rho*A)))):KEt;r.hitCore=core&&dpp<=dl}
-      const et=etaE(eK,g.mls);r.dmgE=et*r.Edep;r.lost=r.dmgE/g.mls;r.ret=r.Edep-r.dmgE;
+    else{const T=th/cs,Y=starRun(g,p,v,q,T,cs,ovr?ovr.dmax:th/2,core,rel,En,eK);r.lay=Y;r.pass=!Y.by;r.depth=Y.dep;r.Edep=KEt*Y.Edep;
+      if(core){const cE=Y.steps.some(x=>x.b===1);r.coreE=KEt*Y.coreE;r.hitCore=cE&&!!Y.by?1:0;if(r.hitCore&&Y.last.b===1&&Y.last.end==='gate')r.depth=Math.min(r.depth,th/2-g.coreR)}
+      r.dmgE=KEt*Y.dmg;r.lost=KEt*Y.lost;r.ret=r.Edep-r.dmgE;
+      if(Y.by==='heat'){r.thermal=1;r.meltD=Y.sm*cs;r.fluidL=Math.max(0,Y.s-Y.sm)*cs;r.vapEnd=Y.vapEnd}
       if(r.thermal)r.state=`深さ約${fL(r.meltD)}で熱に溶け、流体のまま約${fL(r.fluidL)}入り込んでから${r.vapEnd?'蒸発して':'混ざって'}消える`;
       if(!r.state)r.state=r.hitCore?'コアの縮退物質に当たって止まる':r.pass?'貫通して抜ける(白熱)':'熱で焼き切れて取り込まれる';}
     r.att=r.defl?(melee?'ガス圧の壁で弾き返される':'鋼鉄のように弾かれる'):r.rico?(melee?'刃が表面を滑る(触れた部分は焼ける)':'跳ねた弾は白熱しながら飛び去る'):melee?(g===TG.ansel?'斬れるがダメージにならず、相手だけが大火傷する':p.ub?'剣は残るが白熱。深く入れると重力で抜けなくなる':p.rho<2?'触れた部分が焼ける(約1万Kの体表)':'刀身が消え、残りは白熱'):r.hitCore?'急所はガチガチ。止まった弾のエネルギーがコアに入る':r.pass?(g===TG.ansel?'重爆撃機の主翼のように、抜けるが意味がない':'風穴は開くが、静水圧平衡ですぐ閉じる'):'弾は体内で消える';
@@ -654,6 +681,7 @@ function kinetic(g,p,melee){
       if(!r.state)r.state=g===TG.lich?'表面に触れた瞬間、自重で薄い膜に潰れる':melee?'潰れる':'砕けて潰れる';
       r.att=g===TG.lich?(melee?'近づくだけで潮汐力と約4,000億Gの重力。武器も腕も表面に貼り付いて潰れる':et<1?'破片は脱出速度0.7cに届かず、全部落ちる':'表面が爆発的に飛び散る'):melee?(p.ub?'ガキィィン！ 剣は無傷、衝撃は全部使用者へ(骨折)':p.rho<2?'ガツン！！ 殴った側の骨が折れる':'ガキィィン！ 武器がひしゃげ、使用者は骨折'):v<1e4?'破片は表面に浮き、沈んで取り込まれる':et<1?'破片は脱出できずに落ちて戻る':'表面が爆発的に飛び散る'}
   }
+  if(g.type==='deg'&&!r.rico){const hit=q>=g.P;r.lay={star:1,steps:[{i:1,b:0,nm:g===TG.lich?'外殻と中性子流体':'縮退物質',star:1,q,v,e:eK,mls:g.mls,P0:g.P,P1:g.P,len:r.depth,col:0,E:1,lost:r.lost/KEt,end:hit||rel?'depth':'gate'}]};r.lay.last=r.lay.first=r.lay.steps[0];r.lay.by=r.lay.last.end}
   surfT(g,r,p,melee);
   return r;
 }
@@ -953,10 +981,10 @@ function bloodHit(g,p,c,r,Ed,fr){const sc=g.sc||1,BV=bvOf(g),cc=cum[st.tg],B0={b
   if(B1.brain<=0){r.head0=brainHit||boom||(bHit||conc>0)&&B0.brain-bDmg-conc<=0?'即死':'致命傷(失血)';r.line0=sc>1?'(巨ケモでも、ここで終わり)':'(人間なら、ここで終わり)'}
   else if(Td<=600){r.head0=`致命傷(約${fTm(Td)}で${circ1>=.5&&B1.blood/BV>.6?'窒息死':'失血死'})`;r.line0='(すぐに止血しないと助からない)'}
   else if(fr>=1){r.head0='重傷';r.line0='(すぐに手当てが必要)'}}
-function compOn(g,p){const cp=p.comp,sc=p.m/cp.m0,N=st.N,parts=[];let r=null;
-  if(JT(cp)){const J=JT(cp),rj=kinetic(g,Object.assign({},J,{m:J.m*sc,v:J.v+p.v}),false);rj.pname=JN(cp);parts.push(rj);r=rj}
+function compOn(g,p){const hitB=q=>part()[3]&&g.limbRHA?armThenBody(g,q,false,part()[3]):kinetic(g,q,false),cp=p.comp,sc=p.m/cp.m0,N=st.N,parts=[];let r=null;
+  if(JT(cp)){const J=JT(cp),rj=hitB(Object.assign({},J,{m:J.m*sc,v:J.v+p.v}));rj.pname=JN(cp);parts.push(rj);r=rj}
   const rb=blastOn(g,cp.hex*sc*N/1000,cp.r,cp.nuc?1:0);rb.pname='爆圧';parts.push(rb);
-  if(cp.frag){const fr=cp.frag,f=cp.fdir?1:Math.min(.5,g.A/(4*Math.PI*cp.r*cp.r)),n=Math.max(1,Math.round(fr.total*sc*f/fr.m)),sv=st.N;st.N=n*sv;let rf;try{rf=kinetic(g,Object.assign({},fr,{v:fr.v+.5*p.v}),false)}finally{st.N=sv}rf.pname=cp.fragName||'破片';rf.nfrag=n*sv;parts.push(rf);if(!r)r=rf}
+  if(cp.frag){const fr=cp.frag,f=cp.fdir?1:Math.min(.5,g.A/(4*Math.PI*cp.r*cp.r)),n=Math.max(1,Math.round(fr.total*sc*f/fr.m)),sv=st.N;st.N=n*sv;let rf;try{rf=hitB(Object.assign({},fr,{v:fr.v+.5*p.v}))}finally{st.N=sv}rf.pname=cp.fragName||'破片';rf.nfrag=n*sv;parts.push(rf);if(!r)r=rf}
   const R=Object.assign({},r),sum=k=>parts.reduce((a,x)=>a+(x[k]||0),0);
   R.parts=parts;R.comp=1;R.KE=sum('KE');R.dmgE=sum('dmgE');R.lost=sum('lost');R.gain=sum('gain');R.disk=sum('disk');R.ret=sum('ret');R.blastE=rb.KE*rb.cpl;R.mcomp=(JT(cp)?JT(cp).m*sc*N:0)+(cp.frag?parts[parts.length-1].nfrag*cp.frag.m:0)+(rb.md||0);
   R.state=(cp.say||'信管が作動して炸裂し、弾体は破壊される。')+(JT(cp)?JN(cp):(cp.fragName||'破片'))+':'+r.state;R.att=r.att+'。爆風は'+(g.type==='gas'?'星の子の熱と圧力に呑まれる':'表面で潰れて広がるだけ');
@@ -1069,7 +1097,7 @@ const igPar=t=>t==='siril'&&st.guard?{out:1e-4,k:.3}:{out:I_OUT,k:I_K};
 function integCalc(g,r,t,c){if(!isStar(t))return null;const PR=igPar(t);if(r.radVap)return{Ein:0,Eout:0,big:false,d:0,fin:0};const MlsT=g.Ed,th=part()[1];let E=r.Edep!=null?r.Edep:(r.dmgE||0)+(r.ret||0);if(!(E>0))E=r.KE||0;if(!isFinite(E))E=MlsT;
   let fin=0;
   if(r.limb)fin=0;
-  else if(t==='ansel')fin=r.hitCore?1:0;
+  else if(t==='ansel')fin=r.hitCore?1:r.coreE>0?r.coreE/r.Edep:0;
   else if(c==='neu')fin=INTEG[t];
   else if((c==='kin'||c==='melee')&&!r.rico&&!r.defl){const z=r.pass?th:Math.min(r.depth||0,th),a=(1-INTEG[t])*th/2,b=(1+INTEG[t])*th/2;fin=z>a?(Math.min(z,b)-a)/z:0}
   const Ein=E*fin,Eout=E-Ein,big=Eout>=PR.out*MlsT,Eeff=Ein+(big?Eout:0);
@@ -1128,7 +1156,7 @@ function coreHit(g,r,t,c){const P=CORE[t],cc=cum[t];if(!P||cc.inert||r.radVap||r
   // 冷却:外層型は外層を主に冷やす(外層の熱の量 = 体を吹き飛ばすエネルギーの5%、芯へは1%)。均等型は芯と外層を同じ割合で冷やす(3%)
   if(cm==='surf'){wz=-(r.KE||0)/(.05*g.Ed);w=-.01*(r.KE||0)*(Cx/g.Ed)}else if(cm==='even'){wz=-.03*(r.KE||0)/g.Ed;w=-.03*(r.KE||0)*(Cx/g.Ed)}
   else if(r.limb)w=0;
-  else if(P.he)w=r.hitCore&&(c==='kin'||c==='melee')?E:0;
+  else if(P.he)w=(c==='kin'||c==='melee')?(r.hitCore?E:r.coreE||0):0;
   else if((c==='kin'||c==='melee')&&!r.rico&&!r.defl){const z=r.pass?th:Math.min(r.depth||0,th);if(z>0){const seg=f=>Math.max(0,Math.min(z,(1+f)*th/2)-(1-f)*th/2),sc=seg(.25),si=seg(.6)-sc;w=E*(sc+.2*si)/z}}
   else if(c==='heat'&&r.xray)w=.1*(r.KE||0);
   else if(c==='anti'&&!g.anti)w=.1*(r.dmgE||0);
@@ -1339,6 +1367,11 @@ function sim(){if(st.p&&st.p.stream&&st.cat==='kin'){const q=st.p,Ls=q.v*(q.dur|
   if(p0.P>0)r.pw={P:p0.P,F,S,Ea:Ep,KE0,d,cap:d>=S*.999,sPush};
   if(hot)r.wt={Tw,q,Eh,tc:2*Math.max(d,G.De/2000)/p0.v,melt:Tw>=TM_T(g),Tm:TM_T(g)};
   r.mg=G;r.v=p0.v;return r}
+// 腕ごしの胴体:四肢(🛡️の板)を抜けた残りの速さで、胴体(⭐️)に当たる。止まれば胴体には届かない
+function armThenBody(g,p,melee,tl){const v0=p.v,r0=kinetic(g,p,melee);if(r0.rico||r0.defl)return r0;const l=limbRun(g,p,tl,melee,st.ang),KE=r0.KE;let r;
+  if(l.ps){r=kinetic(g,{...p,v:v0*l.k},melee);if(r.rico||r.defl){r.lay={star:1,steps:[]}}r.lay.steps.unshift(l.x);const dE=Math.max(0,KE-r.KE);r.armE=dE;r.ret+=dE;r.vB=r.v;r.state=`腕を抜け、${fV(r.v)} で胴体に当たる。`+(r.state||'');r.KEb=r.KE}
+  else{r=r0;Object.assign(r,{pass:false,depth:0,dmgE:0,lost:0,Edep:0,ret:KE,armE:KE,armStop:1,thermal:0,hitCore:0,coreE:0,lay:{star:1,steps:[l.x],by:l.x.end,last:l.x,first:l.x}});r.state=l.ok?`腕の中で止まり、胴体には届かない(四肢は約${Math.round(g.limbRHA*1000)} mm RHA相当)`:'四肢の門(材質 3 Medium)に届かず、腕の表面で止まる'}
+  r.v=r0.v;r.q=r0.q;r.qn=r0.qn;r.tier=r0.tier;r.KE=KE;r.penmm=undefined;return r}
 function simCore(){
   const g=TG[st.tg],c=st.cat,gas=g.type==='gas';let r,p=st.p,fl=null,rad=null;
   // 広がる噴流は空気を巻き込みながら進み、勢い(運動量)は巻き込んだ空気ごと運ばれるので、空気抵抗では減らさない(薄まる分は広がりで扱う)
@@ -1354,10 +1387,11 @@ function simCore(){
   else if(g.type==='plate'){if(g.ship)r=shipSim(g,p,c,st.tg);else{r=plateSim(g,p,c);if(c==='kin'&&p.fz)fuzeEval(r,g,p);if(g.car)carEval(r,g,c);else if(g.tank)tankEval(r,g,c)}}
   else if(g.type==='human')r=humanSim(g,p,c);
   else if(c==='kin'&&p.comp)r=compOn(g,p);
+  else if((c==='kin'||c==='melee')&&part()[3]&&g.limbRHA)r=armThenBody(g,p,c==='melee',part()[3]);
   else if(c==='kin'||c==='melee'){r=kinetic(g,p,c==='melee');
-    if(isLimbS(st.tg)&&!r.rico&&!r.defl){const th=part()[1],gp={name:g.name+'の四肢',type:'plate',thick:th,effKE:g.limbRHA,effCE:g.limbRHA,rho:Math.max(g.rho,1),Y:1e8,M:Math.max(g.rho,1)*th,A:1,Ts:g.Ts},rp=plateKin(gp,p,c==='melee',st.ang,false);
-      r.limb=1;r.penmm=rp.penmm;r.losmm=rp.losmm;r.pass=rp.pass;r.depth=rp.pass?th:Math.min(th,rp.depth||0);
-      r.state=rp.pass?`四肢を撃ち抜き、弾は反対側へ抜ける(四肢は約${Math.round(g.limbRHA*1000)} mm RHA相当しか止められない)。開いた穴にはすぐプラズマが流れ込んでふさがる`:`四肢の中で止まる(約${Math.round(g.limbRHA*1000)} mm RHA相当の抵抗)`}}
+    if(isLimbS(st.tg)&&!r.rico&&!r.defl){const th=part()[1],{rp,ps,ok,x}=limbRun(g,p,th,c==='melee',st.ang),mm=Math.round(g.limbRHA*1000);
+      r.limb=1;r.penmm=rp.penmm;r.losmm=rp.losmm;r.pass=ps;r.depth=ps?th:ok?Math.min(th,rp.depth||0):0;x.i=0;r.lay={star:1,steps:[x],by:ps?null:x.end,last:x,first:x};r.thermal=0;
+      r.state=ps?`四肢を撃ち抜き、弾は反対側へ抜ける(四肢は約${mm} mm RHA相当しか止められない)。開いた穴にはすぐプラズマが流れ込んでふさがる`:ok?`四肢の中で止まる(約${mm} mm RHA相当の抵抗)`:'四肢の門(材質 3 Medium)に届かず、表面で止まる';if(!ok)r.att='人が触れられるくらいの内圧に押し返される'}}
   else if(c==='heat'){r=heatOn(g,p.T,p.E*st.N,p.fuel);r.KE=p.E*st.N;r.tier=['熱','b-x',-1];r.depth=0}
   else if(c==='cool'){const E=p.E*st.N;r={kind:'cool',KE:E,tier:['冷','b-x',-1],dmgE:0,lost:0,gain:0,disk:0,depth:0};
     if(gas){r.ret=1.5*E;r.state='収縮して核融合の出力が上がり、爆発膨張する'}else if(g.faint){r.cold=E;r.state='熱を奪われるが、中心から熱が戻る'}else r.state='表面が少し冷えるだけ'}
@@ -1593,7 +1627,7 @@ function analyze(bf){const c=st.cat;if(c!=='kin'&&c!=='melee')return null;
   const res=r.rico?['跳弾','#ff5a5a']:r.defl?['弾かれる','#ff5a5a']:r.pass?['貫通','#5ee07a']:r.hitCore?['コアで停止','#ffd24a']:(r.depth>1e-3?['侵徹(体内で停止)','#ffd24a']:['非貫通','#ff5a5a']);
   const cc=cum[t],frac=g.type!=='deg'?(r.lost||0)/Math.max(g.M-cc.lost,1e-30):(r.dmgE||0)/Math.max(g.Ed-cc.dmg,1e-30);
   return{r,res,ang,th,core,frac:Math.min(frac,1)}}
-function paPanel(){const box=$('pa');box.hidden=!st.pa;if(!st.pa)return;const t=st.tg,g=TG[t],bf=st.paB,L=rayLayers(t,bf),a=analyze(bf),lv=i=>{const y=a&&a.r&&a.r.lay&&!a.r.rico?a.r.lay.steps.find(q=>q.i===i):null;return y?'<small>'+({pass:'抜ける',split:'割れて抜ける',depth:'深さが足りずに止まる',gate:'門で止まる'})[y.end]+'</small>':''};
+function paPanel(){const box=$('pa');box.hidden=!st.pa;if(!st.pa)return;const t=st.tg,g=TG[t],bf=st.paB,L=rayLayers(t,bf),a=analyze(bf),lv=i=>{const y=a&&a.r&&a.r.lay&&!a.r.rico?a.r.lay.steps.find(q=>q.i===i):null;return y?'<small>'+(y.star?SEND[y.end][0]:({pass:'抜ける',split:'割れて抜ける',depth:'深さが足りずに止まる',gate:'門で止まる'})[y.end])+'</small>':''};
   const fr=l=>l.rho==null?'—':sci(l.rho/1000)+' g/cm³',ft=l=>typeof l.T==='string'?l.T:fK(l.T),fres=l=>l.res||(l.P?'内部圧 '+fP(l.P):'—');
   $('pa-rows').innerHTML=L.map((l,i)=>`<tr><td>${i+1}</td><td>${l.name}${l.through?'<small>(突き抜ける)</small>':''}</td><td class="nw">${fL(l.len)}</td><td class="nw">${fr(l)}</td><td>${ft(l)}</td><td>${fres(l)}${lv(i)}</td></tr>`).join('');
   const ar=L.reduce((s,l)=>s+(l.rho||0)*l.len,0),chord=2*Math.sqrt(Math.max(0,1-bf*bf))*g.Rb;
