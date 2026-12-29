@@ -53,7 +53,7 @@ if(!ARG||ARG==='star'){require('./tank.js');require('./star.js');const ng=(n,...
   {const w=M.starWave(1,()=>1000);w.add([[0,0,.03,1]]);const m0=w.max();const s=Math.round(.5/1000/w.dt);w.step(s);const p=w.p,N=w.n;let b=0,at=0;for(let i=N>>1;i<N;i++){const v=Math.abs(p[(N>>1)*N+i]);if(v>b){b=v;at=(i+.5)*2/N-1}}if(Math.abs(at-.5)>.05)ng('波の速さ',at);w.step(3000);if(!(w.max()<m0))ng('波が増える',w.max())}
   {const w=M.starWave(.45,d=>1.5e4+6e5*(d/.45));w.add([[-.4,0,.05,1]]);const m0=w.max();w.step(4000);if(!(w.max()<m0))ng('波が増える2',w.max())}console.log('星の子の断面',n,'通り')}
 if(!ARG||ARG==='rag'){require('./tank.js');require('./body.js');require('./ragdoll.js');const ng=(n,...a)=>{bad++;console.log('NG',n,...a)};let n=0;
-  for(const v of['front','side']){const S0=M.BODY[v],R0=M.createRagdoll(v),S1=R0.section();
+  for(const v of['front','side','gfront','gside']){const S0=M.BODY[v],R0=M.createRagdoll(v),S1=R0.section();
     // 立った姿は、もとの断面とぴったり同じ
     S0.P.forEach((q,i)=>q.p.forEach((p,j)=>{if(Math.hypot(p[0]-S1.P[i].p[j][0],p[1]-S1.P[i].p[j][1])>1e-9)ng('立ち姿',v,i)}));if(Math.abs(R0.bones.reduce((a,b)=>a+b.m,0)-65)>1e-6)ng('重さ');
     // 空中では運動量が保たれ、重力どおりに落ちる

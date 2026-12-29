@@ -646,7 +646,7 @@ const inset=(R,a,b=a)=>R.map(r=>[r[0],r[1]+a,r[2]-b]);
 // なめらかな閉じた線(Catmull-Rom)
 function blob(P,n=8){const o=[],N=P.length;for(let i=0;i<N;i++){const a=P[(i+N-1)%N],b=P[i],c=P[(i+1)%N],d=P[(i+2)%N];for(let j=0;j<n;j++){const t=j/n,q=k=>.5*(2*b[k]+(c[k]-a[k])*t+(2*a[k]-5*b[k]+4*c[k]-d[k])*t*t+(3*b[k]-a[k]-3*c[k]+d[k])*t*t*t);o.push([q(0),q(1)])}}return o}
 const ell=(x,y,a,b,n=40)=>Array.from({length:n},(_,i)=>[x+a*Math.cos(i*2*Math.PI/n),y+b*Math.sin(i*2*Math.PI/n)]);
-const COL={'皮膚':'#f0c8a8','皮下脂肪':'#f3e2a6','筋肉':'#c95a50','肋骨':'#efe9dc','背骨':'#efe9dc','首の骨':'#efe9dc','骨盤':'#efe9dc','大腿骨':'#efe9dc','すねの骨':'#efe9dc','足の骨':'#efe9dc','上腕骨':'#efe9dc','前腕の骨':'#efe9dc','手の骨':'#efe9dc','顎の骨':'#efe9dc','顔の骨':'#efe9dc','頭蓋骨':'#efe9dc','肺と心臓':'#d9828c','脳':'#e8b9c3','首の血管と気管':'#d98a7c','肝臓':'#8e3f35','胃':'#d99a78','腸':'#e0a690'};
+const COL={'皮膚':'#f0c8a8','皮下脂肪':'#f3e2a6','筋肉':'#c95a50','肋骨':'#efe9dc','背骨':'#efe9dc','首の骨':'#efe9dc','骨盤':'#efe9dc','大腿骨':'#efe9dc','すねの骨':'#efe9dc','足の骨':'#efe9dc','上腕骨':'#efe9dc','前腕の骨':'#efe9dc','手の骨':'#efe9dc','顎の骨':'#efe9dc','顔の骨':'#efe9dc','頭蓋骨':'#efe9dc','肺と心臓':'#d9828c','脳':'#e8b9c3','首の血管と気管':'#d98a7c','肝臓':'#8e3f35','胃':'#d99a78','腸':'#e0a690','尾の骨':'#efe9dc'};
 M.BODYCOL=COL;
 // reg:0 胴体・1 手足・2 頭。z:重ねる順(皮膚 0・脂肪 1・筋肉 2・骨 3・臓器 4・脳 5)。deco:絵だけ
 const mk=L=>L.map((q,i)=>({m:q[0],reg:q[1],z:q[2],p:q[3],deco:q[4]||0,i})).sort((a,b)=>a.z-b.z||a.i-b.i);
@@ -699,7 +699,13 @@ function side(){const m=R=>R.map(r=>[r[0],-r[2],-r[1]]),two=(a)=>[a,m(a)],T=[[-1
 M.pathOf=(x,P)=>{x.beginPath();for(let i=0;i<P.length;i++)x[i?'lineTo':'moveTo'](P[i][0],P[i][1]);x.closePath()};
 // 点が図形の中か(回った数で見る。曲げて端が重なった所も中とみなす)
 const inP=(P,X,Y)=>{let c=0;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>Y)!==(b[1]>Y)&&X<(b[0]-a[0])*(Y-a[1])/(b[1]-a[1])+a[0])c+=a[1]>Y?1:-1}return c!==0};
-M.BODY={front:front(),side:side()};for(const k in M.BODY)for(const q of M.BODY[k].P){let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const p of q.p){a=Math.min(a,p[0]);b=Math.min(b,p[1]);c=Math.max(c,p[0]);d=Math.max(d,p[1])}q.b=[a,b,c,d]}
+// 巨ケモ:人間と同じ比率の体(1 = 身長の 1/1.7)に、耳としっぽを足す。長さは tgt の sc 倍して1Dに渡す。ch:つなぐ部分の番号(ragdoll.js)
+function giant(S,v){const add=[],p=(m,reg,z,q,col,ch)=>add.push({m,reg,z,p:q,deco:0,i:90+add.length,col,ch}),sm=(P,c,k,l=k)=>P.map(q=>[c[0]+(q[0]-c[0])*k,c[1]+(q[1]-c[1])*l]),FUR='#d2a77c',IN='#e9b5a6';
+  if(v==='front'){const E=blob([[-.012,-1.672],[-.006,-1.73],[.014,-1.785],[.034,-1.815],[.05,-1.775],[.056,-1.72],[.052,-1.672]],7);p('皮膚',1,0,E,FUR,0);p('皮下脂肪',1,1,sm(E,[.026,-1.69],.6,.78),IN,0);
+    const T=blob([[.06,-.9],[.1,-.932],[.17,-.89],[.25,-.845],[.32,-.785],[.365,-.712],[.3,-.708],[.215,-.735],[.14,-.785],[.08,-.835]],7);p('皮膚',1,0,T,FUR,1);const c=[.06,-.873];p('皮下脂肪',1,1,sm(T,c,.94,.9),null,1);p('筋肉',1,2,blob([[.07,-.893],[.11,-.9],[.18,-.86],[.25,-.815],[.3,-.765],[.32,-.738],[.24,-.76],[.16,-.81],[.09,-.853]],7),null,1);p('尾の骨',1,3,blob([[.085,-.878],[.12,-.878],[.2,-.834],[.27,-.782],[.262,-.776],[.19,-.82],[.115,-.862]],7),null,1);S.box=[-.25,.38]}
+  else for(const s of[-1,1]){const E=blob([[.03,-1.675],[.036,-1.73],[.058,-1.785],[.082,-1.815],[.092,-1.76],[.088,-1.7],[.074,-1.645]].map(q=>[q[0]*s,q[1]]),7),F=s<0?E.reverse():E;p('皮膚',1,0,F,FUR,0);p('皮下脂肪',1,1,sm(F,[.062*s,-1.69],.58,.76),IN,0)}
+  for(const q of S.P)if(q.m==='皮膚')q.col='#e3bd92';S.P=S.P.concat(add).sort((a,b)=>a.z-b.z||a.i-b.i);S.T=[['耳',[v==='front'?0:-.045,-1.765]],...S.T];S.top=1.815;return S}
+M.BODY={front:front(),side:side(),gfront:giant(front(),'front'),gside:giant(side(),'side')};for(const k in M.BODY)for(const q of M.BODY[k].P){let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const p of q.p){a=Math.min(a,p[0]);b=Math.min(b,p[1]);c=Math.max(c,p[0]);d=Math.max(d,p[1])}q.b=[a,b,c,d]}
 M.tissue=(S,X,Y)=>{for(let i=S.P.length-1;i>=0;i--){const q=S.P[i];if(X>=q.b[0]&&X<=q.b[2]&&Y>=q.b[1]&&Y<=q.b[3]&&inP(q.p,X,Y))return q}return null};
 // 光線の通り道:当たる所から抜ける所までの区間 [{m(組織。null = すき間),reg,a,b}](a,b = 当たった所からの距離 m)
 M.bodyRay=function(S,P,e){const d=[Math.cos(e),Math.sin(e)],o=[P[0]-3*d[0],P[1]-3*d[1]],s=[];for(const q of S.P)for(let i=0,n=q.p.length;i<n;i++){const a=q.p[i],b=q.p[(i+1)%n],u=(a[0]-o[0])*-d[1]+(a[1]-o[1])*d[0],v=(b[0]-o[0])*-d[1]+(b[1]-o[1])*d[0];if((u>0)===(v>0))continue;const t=u/(u-v);s.push((a[0]+(b[0]-a[0])*t-o[0])*d[0]+(a[1]+(b[1]-a[1])*t-o[1])*d[1])}
@@ -722,33 +728,33 @@ M.createBody=function(host){const cv=host.canvas,x=cv.getContext('2d');let S=nul
     if(s.clean){ev=null;bits=[]}
     for(const m of s.marks)if(m.d3.fresh){m.d3.fresh=0;if(host.noAnim()||m.d3.v!==s.v)continue;ev=m.d3;t0=performance.now();spray(m.d3)}
     if(!raf)raf=requestAnimationFrame(frame)}
-  function spray(w){const n=Math.min(60,Math.round(w.blunt?0:6+22*Math.max(0,Math.log10(1+(w.E||0)/50)))),r=Math.random;for(let i=0;i<n;i++){const out=w.pass&&r()<.7,s=out?w.s:0,dir=out?1:-1,a=(r()-.5)*(out?.9:1.5),v=(.5+2.2*r())*(out?1.25:.7),c=Math.cos(a),q=Math.sin(a);bits.push({x:w.X+w.dx*s,y:w.Y+w.dy*s,vx:dir*(w.dx*c-w.dy*q)*v,vy:dir*(w.dy*c+w.dx*q)*v,r:.0015+.004*r()*r(),t:out?-.03:0,l:.5+.7*r()})}if(bits.length>240)bits.splice(0,bits.length-240)}
+  function spray(w){const e3=(w.E||0)/(S.sc||1)**3,n=Math.min(60,Math.round(w.blunt||S.sc>1&&e3<20?0:6+22*Math.max(0,Math.log10(1+e3/50)))),r=Math.random;for(let i=0;i<n;i++){const out=w.pass&&r()<.7,s=out?w.s:0,dir=out?1:-1,a=(r()-.5)*(out?.9:1.5),v=(.5+2.2*r())*(out?1.25:.7),c=Math.cos(a),q=Math.sin(a);bits.push({x:w.X+w.dx*s,y:w.Y+w.dy*s,vx:dir*(w.dx*c-w.dy*q)*v,vy:dir*(w.dy*c+w.dx*q)*v,r:.0015+.004*r()*r(),t:out?-.03:0,l:.5+.7*r()})}if(bits.length>240)bits.splice(0,bits.length-240)}
   // 一時空洞:弾が落としたエネルギーで組織が押しのけられ、すぐ戻る。通り道からの距離 r の点は √(r²+A²) へ動く(面積が変わらない動き)
   function warp(A,T){if(!(A>0)||!ev)return null;let w=ev;const E=w.cav;
     // 倒れている途中は、傷と一緒に動かす
     if(T&&w.r1){const a=T(w.r0,w.r0[2]),b=T(w.r1,w.r1[2]),l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l>1e-4)w={...w,X:a[0],Y:a[1],dx:(b[0]-a[0])/l,dy:(b[1]-a[1])/l}}return p=>{const X=p[0]-w.X,Y=p[1]-w.Y,s=X*w.dx+Y*w.dy,r=-X*w.dy+Y*w.dx;let a;if(s<0)a=E[0]*Math.exp(-((s/.03)**2));else{const i=Math.min(E.length-1,s/w.s*(E.length-1)),j=Math.min(E.length-2,Math.floor(i));a=s>w.s?E[E.length-1]*Math.exp(-(((s-w.s)/.03)**2)):E[j]+(E[j+1]-E[j])*(i-j)}a*=A;if(a<2e-4)return p;const q=Math.sqrt(r*r+a*a),sg=r<0?-1:1,m=(q-Math.abs(r))*Math.exp(-Math.abs(r)/(.05+2.5*a));return[p[0]-w.dy*sg*m,p[1]+w.dx*sg*m]}}
-  function body(c,sec,px,f){const P=f?q=>q.map(f):q=>q,pa=q=>M.pathOf(c,P(q));for(const q of sec.P){pa(q.p);c.fillStyle=COL[q.m];c.fill();if(q.z>=3){c.strokeStyle='rgba(60,24,20,.5)';c.lineWidth=px;c.stroke()}}
+  function body(c,sec,px,f){const P=f?q=>q.map(f):q=>q,pa=q=>M.pathOf(c,P(q));for(const q of sec.P){pa(q.p);c.fillStyle=q.col||COL[q.m];c.fill();if(q.z>=3){c.strokeStyle='rgba(60,24,20,.5)';c.lineWidth=px;c.stroke()}}
     const F=sec.map?f?q=>f(sec.map(q)):sec.map:f||(q=>q);sec.deco(c,q=>q.map(F));{c.strokeStyle='rgba(120,50,40,.45)';c.lineWidth=Math.max(px,.0025);for(const[a,b,y0,y1]of sec.gut){c.beginPath();for(let y=y0,i=0;y<y1;y+=.028,i++){const s=(y-y0)/(y1-y0),e=.16*(b-a)*Math.max(0,s-.55)/.45*2;c[i?'lineTo':'moveTo'](...F([i%2?b-e-.006:a+e+.006,y]));c.lineTo(...F([i%2?a+e+.012:b-e-.012,y+.006]))}c.stroke()}}}
-  function wounds(c,px,f,L,T){for(const m of L){const w=m.d3;for(const p of w.rp?w.rp.map(P=>P.map(e=>T?T(e,e[2]):e)):wound(w)){const q=f?p.map(f):p;M.pathOf(c,q);c.fillStyle='#24050c';c.fill();c.strokeStyle=w.burn?'#1a1310':'#8a1028';c.lineWidth=Math.max(1.6*px,w.burn?.006:.0022);c.stroke()}if(w.blunt&&w.rb>0){const C=w.r0?T?T(w.r0,w.r0[2]):w.r0:[w.X,w.Y],r=w.rb,g=c.createRadialGradient(C[0],C[1],0,C[0],C[1],r);g.addColorStop(0,`rgba(78,20,82,${w.kb})`);g.addColorStop(1,'rgba(78,20,82,0)');c.fillStyle=g;c.beginPath();c.arc(C[0],C[1],r,0,6.283);c.fill()}}}
+  function wounds(c,px,f,L,T){for(const m of L){const w=m.d3;for(const p of w.rp?w.rp.map(P=>P.map(e=>T?T(e,e[2]):e)):wound(w)){const q=f?p.map(f):p;M.pathOf(c,q);c.fillStyle='#24050c';c.fill();c.strokeStyle=w.burn?'#1a1310':'#8a1028';c.lineWidth=Math.max(1.6*px,(w.burn?.006:.0022)/(S.sc||1));c.stroke()}if(S.sc>1&&Math.max(w.rh,w.rc,w.rb)<2*px){const q=w.r0?T?T(w.r0,w.r0[2]):w.r0:[w.X,w.Y];c.fillStyle='#7a0a1c';c.beginPath();c.arc(q[0],q[1],2.6*px,0,6.283);c.fill()}if(w.blunt&&w.rb>0){const C=w.r0?T?T(w.r0,w.r0[2]):w.r0:[w.X,w.Y],r=w.rb,g=c.createRadialGradient(C[0],C[1],0,C[0],C[1],r);g.addColorStop(0,`rgba(78,20,82,${w.kb})`);g.addColorStop(1,'rgba(78,20,82,0)');c.fillStyle=g;c.beginPath();c.arc(C[0],C[1],r,0,6.283);c.fill()}}}
   function frame(now){raf=0;if(!S||!S.on)return;const s=S,R=s.rag&&!s.gone?s.rag:null,Tm=R?R.T:null,mov=R&&R.st!=='rest',sec=mov?R.section():s.sec;if(mov&&s.follow)s.ox=W/2-R.cx*s.k;const dt=Math.min(.05,(now-last)/1000);last=now;let live=false;const k=s.k,px=1/k,t=ev?(now-t0)/1000:9,A=amp(t),f=ev&&ev.v===s.v?warp(A,Tm):null;if(t<LEN||mov)live=true;const L=s.marks.filter(m=>m.d3.v===s.v);
     x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,W,H);x.setTransform(d*k,0,0,d*k,d*s.ox,d*s.oy);x.lineJoin='round';
     x.fillStyle='rgba(0,0,0,.35)';x.beginPath();{const b=R?sec.box:[-.3,.3];x.ellipse((b[0]+b[1])/2,.004,(b[1]-b[0])/2+.04,.012,0,0,6.283)}x.fill();const O=mov?R.path():s.path;
-    // 地面の目盛り(1 m ごと。体が動いた距離が分かるように)
-    if(R){x.fillStyle='rgba(255,255,255,.5)';for(let i=Math.floor(-s.ox/k);i<=(W-s.ox)/k;i++)x.fillRect(i-px*.75,.0,px*1.5,(i%5?6:11)*px)}
+    // 地面の目盛り(1 m ごと、巨ケモは 500 m ごと。体が動いた距離が分かるように)
+    if(R){const u=s.sc>1?500/s.sc:1;x.fillStyle='rgba(255,255,255,.5)';for(let i=Math.floor(-s.ox/k/u);i<=(W-s.ox)/k/u;i++)x.fillRect(i*u-px*.75,.0,px*1.5,(i%5?6:11)*px)}
     if(s.gone){x.setLineDash([.02,.02]);x.strokeStyle='#f0c8a8';x.globalAlpha=.6;x.lineWidth=1.5*px;x.stroke(O);x.setLineDash([]);x.globalAlpha=1}
     else{x.save();x.strokeStyle='#5a3b30';x.lineWidth=2.4*px;if(f){for(const q of sec.P)if(!q.z){M.pathOf(x,q.p.map(f));x.stroke()}}else x.stroke(O);body(x,sec,px,f);
       // 傷は体の中だけに描く
       x.save();if(f){const p=new Path2D();for(const q of sec.P)if(!q.z){q.p.forEach((c,i)=>p[i?'lineTo':'moveTo'](...f(c)));p.closePath()}x.clip(p)}else x.clip(O);wounds(x,px,f,L,Tm);x.restore();x.restore()}
-    if(!s.gone&&s.hitSeg&&!s.busy&&!mov){const h=s.hitSeg;x.setLineDash([5*px,4*px]);x.strokeStyle='rgba(255,255,255,.75)';x.lineWidth=1.4*px;x.beginPath();x.moveTo(h.X,h.Y);x.lineTo(h.X+h.dx*h.L,h.Y+h.dy*h.L);x.stroke();x.setLineDash([])}
+    if(!s.gone&&s.hitSeg&&!s.busy&&(!mov||s.sc>1)){const h=s.hitSeg;x.setLineDash([5*px,4*px]);x.strokeStyle='rgba(255,255,255,.75)';x.lineWidth=1.4*px;x.beginPath();x.moveTo(h.X,h.Y);x.lineTo(h.X+h.dx*h.L,h.Y+h.dy*h.L);x.stroke();x.setLineDash([])}
     for(let i=bits.length-1;i>=0;i--){const b=bits[i];b.t+=dt;if(b.t<0){live=true;continue}b.vy+=4.5*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.t>b.l||b.y>0){bits.splice(i,1);continue}live=true;x.globalAlpha=1-b.t/b.l;x.fillStyle='#9c1228';x.beginPath();x.arc(b.x,b.y,b.r,0,6.283);x.fill()}x.globalAlpha=1;
     // 狙い
-    if(!s.gone&&!mov){const h=s.hitSeg;x.strokeStyle='#fff';x.lineWidth=1.6*px;x.beginPath();x.moveTo(h.X-h.dx*26*px,h.Y-h.dy*26*px);x.lineTo(h.X-h.dx*6*px,h.Y-h.dy*6*px);x.stroke();x.beginPath();x.arc(h.X,h.Y,5*px,0,6.283);x.stroke()}
+    if(!s.gone&&(!mov||s.sc>1)){const h=s.hitSeg;x.strokeStyle='#fff';x.lineWidth=1.6*px;x.beginPath();x.moveTo(h.X-h.dx*26*px,h.Y-h.dy*26*px);x.lineTo(h.X-h.dx*6*px,h.Y-h.dy*6*px);x.stroke();x.beginPath();x.arc(h.X,h.Y,5*px,0,6.283);x.stroke()}
     x.setTransform(d,0,0,d,0,0);x.font='13px system-ui,sans-serif';x.textBaseline='alphabetic';x.shadowColor='#000';x.shadowBlur=3;x.fillStyle='#fff';x.fillText(s.label,14,24);if(s.note&&!s.gone){x.font='12px system-ui,sans-serif';x.fillText(s.note,14,42);x.font='13px system-ui,sans-serif'}if(s.gone){x.textAlign='center';x.fillText('体は失われた(リセットで元に戻る)',W/2,H*.4);x.textAlign='left'}
-    const u=[1,.5,.2,.1,.05,.02,.01].find(v=>v*k<=W*.22)||.01;x.strokeStyle='#fff';x.lineWidth=1.5;x.beginPath();x.moveTo(14,H-20);x.lineTo(14,H-15);x.lineTo(14+u*k,H-15);x.lineTo(14+u*k,H-20);x.stroke();x.fillText(u>=1?u+' m':u*100+' cm',20+u*k,H-13);x.shadowBlur=0;
+    const kr=k/(s.sc||1),u=[1e3,500,200,100,50,20,10,5,2,1,.5,.2,.1,.05,.02,.01].find(v=>v*kr<=W*.22)||.01;x.strokeStyle='#fff';x.lineWidth=1.5;x.beginPath();x.moveTo(14,H-20);x.lineTo(14,H-15);x.lineTo(14+u*kr,H-15);x.lineTo(14+u*kr,H-20);x.stroke();x.fillText(u>=1e3?u/1e3+' km':u>=1?u+' m':u*100+' cm',20+u*kr,H-13);x.shadowBlur=0;
     // 全身の縮小図
-    inset=null;if(!s.whole&&!s.gone&&!s.rag){const h=Math.min(190,H*.5),q=h/1.8,w=(s.sec.box[1]-s.sec.box[0]+.16)*q,X=W-w-10,Y=H-h-10,x0=s.sec.box[0]-.08;inset={X,Y,w,h,q,x0,y0:-1.75};
-      if(!mini||mini.v!==s.v||mini.h!==h||mini.d!==d){const c=document.createElement('canvas');c.width=Math.ceil(w*d);c.height=Math.ceil(h*d);const y=c.getContext('2d');y.setTransform(d*q,0,0,d*q,-x0*q*d,1.75*q*d);body(y,s.sec,1/q,null);mini={v:s.v,h,d,c}}
-      x.fillStyle='rgba(14,16,26,.82)';x.strokeStyle='rgba(255,255,255,.5)';x.lineWidth=1;x.beginPath();x.roundRect(X,Y,w,h,8);x.fill();x.stroke();x.drawImage(mini.c,X,Y,w,h);x.save();x.beginPath();x.rect(X,Y,w,h);x.clip();const T=p=>[X+(p[0]-x0)*q,Y+(p[1]+1.75)*q];for(const m of L){const c=T(m.d3.r0||[m.d3.X,m.d3.Y]);x.fillStyle='#7a0a1c';x.beginPath();x.arc(c[0],c[1],2.2,0,6.283);x.fill()}
+    inset=null;if(!s.whole&&!s.gone&&!s.rag){const top=(s.sec.top||1.7)+.05,h=Math.min(190,H*.5),q=h/(top+.05),w=(s.sec.box[1]-s.sec.box[0]+.16)*q,X=W-w-10,Y=H-h-10,x0=s.sec.box[0]-.08;inset={X,Y,w,h,q,x0,y0:-top};
+      if(!mini||mini.v!==s.v||mini.h!==h||mini.d!==d){const c=document.createElement('canvas');c.width=Math.ceil(w*d);c.height=Math.ceil(h*d);const y=c.getContext('2d');y.setTransform(d*q,0,0,d*q,-x0*q*d,top*q*d);body(y,s.sec,1/q,null);mini={v:s.v,h,d,c}}
+      x.fillStyle='rgba(14,16,26,.82)';x.strokeStyle='rgba(255,255,255,.5)';x.lineWidth=1;x.beginPath();x.roundRect(X,Y,w,h,8);x.fill();x.stroke();x.drawImage(mini.c,X,Y,w,h);x.save();x.beginPath();x.rect(X,Y,w,h);x.clip();const T=p=>[X+(p[0]-x0)*q,Y+(p[1]+top)*q];for(const m of L){const c=T(m.d3.r0||[m.d3.X,m.d3.Y]);x.fillStyle='#7a0a1c';x.beginPath();x.arc(c[0],c[1],2.2,0,6.283);x.fill()}
       const g=s.hitSeg,a=T([g.X-g.dx*2,g.Y-g.dy*2]),b=T([g.X,g.Y]);x.strokeStyle='#ff3d7f';x.lineWidth=2;x.beginPath();x.moveTo(...a);x.lineTo(...b);x.stroke();const v=T([-s.ox/k,-s.oy/k]);x.strokeStyle='#fff';x.lineWidth=1.2;x.strokeRect(v[0],v[1],W/k*q,H/k*q);x.restore()}
     if(live)raf=requestAnimationFrame(frame)}
   return{sync,wake(){if(!raf&&S&&S.on)raf=requestAnimationFrame(frame)},get ox(){return S?S.ox:0},get inset(){return inset},get cav(){return ev&&(performance.now()-t0)/1000<LEN?amp((performance.now()-t0)/1000):0}}};
@@ -760,31 +766,34 @@ const cl=(x,a,b)=>Math.min(b,Math.max(a,x)),G=9.81,MU=.55,H=1/720;
 // 関節:[親, 子, 立っているときの位置, 曲げをなじませる高さの半分, 曲がる範囲(子の角度 − 親の角度), 支えられるときの強さ N·m/rad]
 // 前から撃つ断面(体の左が前):頭・胸・腰・もも・すね・足。腕は断面に無いので、重さだけ胸に足す。両脚は重なっている
 const D65=65,DEF={
-  front:{nm:['頭','胸','腰','もも','すね','足'],mf:[.081,.383,.214,.2,.093,.029],J:[[0,1,[.024,-1.452],.045,-.8,.7,40],[1,2,[.062,-1.08],.13,-.35,.9,120],[2,3,[.004,-.845],.095,-.3,1.9,90],[3,4,[0,-.475],.07,-2.3,.03,60],[4,5,[.006,-.08],.03,-.8,.4,30]],C:[[0,1,2,3,4]],leg:[2,3,4]},
+  front:{nm:['頭','胸','腰','もも','すね','足'],mf:[.081,.383,.214,.2,.093,.029],J:[[0,1,[.024,-1.452],.045,-.8,.7,40],[1,2,[.062,-1.08],.13,-.35,.9,120],[2,3,[.004,-.845],.095,-.3,1.9,90],[3,4,[0,-.475],.07,-2.3,.03,60],[4,5,[.006,-.08],.03,-.8,.4,30]],lie:[0,1,2,3,4],C:[[0,1,2,3,4]],leg:[2,3,4]},
   side:{nm:['頭','胸','腰','上腕','上腕','前腕と手','前腕と手','もも','もも','すねと足','すねと足'],mf:[.081,.283,.214,.028,.028,.022,.022,.1,.1,.061,.061],
-    J:[[0,1,[0,-1.458],.035,-.6,.6,40],[1,2,[0,-1.05],.12,-.45,.45,120],[1,3,[-.186,-1.385],.03,-.15,2.6,4],[3,5,[-.213,-1.108],.03,-.25,1.2,3],[1,4,[.186,-1.385],.03,-2.6,.15,4],[4,6,[.213,-1.108],.03,-1.2,.25,3],[2,7,[-.1,-.845],.03,-.35,.75,90],[7,9,[-.09,-.475],.06,-.12,.12,200],[2,8,[.1,-.845],.03,-.75,.35,90],[8,10,[.09,-.475],.06,-.12,.12,200]],C:[[0,1],[2,3],[4,5],[6,7],[8,9]],leg:[6,7,8,9]}};
+    J:[[0,1,[0,-1.458],.035,-.6,.6,40],[1,2,[0,-1.05],.12,-.45,.45,120],[1,3,[-.186,-1.385],.03,-.15,3.5,4],[3,5,[-.213,-1.108],.03,-.25,1.2,3],[1,4,[.186,-1.385],.03,-3.5,.15,4],[4,6,[.213,-1.108],.03,-1.2,.25,3],[2,7,[-.1,-.845],.03,-.35,.75,90],[7,9,[-.09,-.475],.06,-.12,.12,200],[2,8,[.1,-.845],.03,-.75,.35,90],[8,10,[.09,-.475],.06,-.12,.12,200]],lie:[0,1,2,7,8,9,10],C:[[0,1],[2,3],[4,5],[6,7],[8,9]],leg:[6,7,8,9]}};
+// 巨ケモ:同じ骨組みに、しっぽ(前からの断面だけ)を足す
+DEF.gfront={...DEF.front,nm:[...DEF.front.nm,'しっぽ'],mf:[...DEF.front.mf,.02],J:[...DEF.front.J,[2,6,[.1,-.872],.03,-1.7,1.5,4]],C:[...DEF.front.C,[5]]};DEF.gside=DEF.side;
 // どの部分の図形か(横からの断面は、胴・左右の腕・左右の脚を別々につなぐ)
-const chOf=(v,q)=>{if(v==='front'||q.reg!==1)return 0;let m=0;for(const p of q.p)m+=p[0];m/=q.p.length;return(Math.abs(m)>.17?1:3)+(m>0?1:0)};
+const isF=v=>/front$/.test(v),chOf=(v,q)=>{if(q.ch!=null)return q.ch;if(isF(v)||q.reg!==1)return 0;let m=0;for(const p of q.p)m+=p[0];m/=q.p.length;return(Math.abs(m)>.17?1:3)+(m>0?1:0)};
 const REST={};
-function rest(v){if(REST[v])return REST[v];const S=M.BODY[v],K=DEF[v],nb=K.nm.length,o=REST[v]={S,K,nb,ch:S.P.map(q=>chOf(v,q))};
+function rest(v){if(REST[v])return REST[v];const S=M.BODY[v],K=DEF[v],nb=K.nm.length,ms=K.mf.reduce((a,b)=>a+b,0),o=REST[v]={S,K,nb,ch:S.P.map(q=>chOf(v,q))};
   // 骨組みの中で、高さ y の点がどの骨・どの関節に属するか → [骨a, 骨b, 関節, 混ぜる割合]
   o.at=(c,y)=>{const L=K.C[c];let b=K.J[L[0]][0];for(const j of L){const q=K.J[j],t=(y-q[2][1]+q[3])/(2*q[3]);if(t<=0)break;if(t<1)return[q[0],q[1],j,t*t*(3-2*t)];b=q[1]}return[b,b,-1,0]};
   const A=Array.from({length:nb},()=>[0,0,0,0]),own=(X,Y)=>{const q=M.tissue(S,X,Y);if(!q)return-1;const w=o.at(o.ch[S.P.indexOf(q)],Y);return w[3]<.5?w[0]:w[1]};
-  for(let y=-1.7;y<0;y+=.01)for(let x=-.27;x<.27;x+=.01){const b=own(x,y);if(b>=0){const a=A[b];a[0]++;a[1]+=x;a[2]+=y;a[3]+=x*x+y*y}}
-  o.B=A.map((a,i)=>{const x=a[1]/a[0],y=a[2]/a[0],m=K.mf[i]*D65;return{x,y,m,I:m*(a[3]/a[0]-x*x-y*y),n:a[0],P:[]}});
+  for(let y=-1.82;y<0;y+=.01)for(let x=-.27;x<.38;x+=.01){const b=own(x,y);if(b>=0){const a=A[b];a[0]++;a[1]+=x;a[2]+=y;a[3]+=x*x+y*y}}
+  o.B=A.map((a,i)=>{const x=a[1]/a[0],y=a[2]/a[0],m=K.mf[i]/ms*D65;return{x,y,m,I:m*(a[3]/a[0]-x*x-y*y),n:a[0],P:[]}});
   // 地面に触れる点:皮膚の輪郭
   S.P.forEach((q,i)=>{if(q.z)return;let l=null;for(const p of q.p){if(l&&Math.hypot(p[0]-l[0],p[1]-l[1])<.03)continue;l=p;const w=o.at(o.ch[i],p[1]),b=w[3]<.5?w[0]:w[1];o.B[b].P.push([p[0]-o.B[b].x,p[1]-o.B[b].y])}});
   o.I0=o.B.reduce((a,b)=>a+b.I+b.m*(b.x*b.x+b.y*b.y),0);o.hc=-o.B.reduce((a,b)=>a+b.m*b.y,0)/D65;return o}
 // 押されて倒れるか:足首まわりに回り始める速さを、重心の速さに直す。踏みとどまれるのは約 1.2 m/s まで(一歩で支えを約 40 cm 動かせるとして)
 M.PUSH_V=1.2;M.pushV=(v,p,Y)=>{const R=rest(v);return p*Math.max(0,-Y)/R.I0*R.hc};
-M.createRagdoll=function(v){const R=rest(v),K=R.K,B=R.B.map(b=>({c0:[b.x,b.y],x:b.x,y:b.y,a:0,vx:0,vy:0,w:0,px:0,py:0,pa:0,im:1/b.m,ii:1/b.I,m:b.m,P:b.P,n:b.n})),o={v,st:'fall',t:0,still:0,ver:1};let acc=0,sec=null,secV=0,path=null,pathV=0,from=null;
+M.createRagdoll=function(v){const R=rest(v),K=R.K,B=R.B.map(b=>({c0:[b.x,b.y],x:b.x,y:b.y,a:0,vx:0,vy:0,w:0,px:0,py:0,pa:0,im:1/b.m,ii:1/b.I,m:b.m,P:b.P,n:b.n})),o={v,st:'fall',t:0,still:0,ver:1};let acc=0,mu=MU,slip=0,slipT=0,flat=0,lean=1,sec=null,secV=0,path=null,pathV=0,from=null;
   const L=K.J.map(j=>{const a=B[j[0]],b=B[j[1]];return{a,b,ra:[j[2][0]-a.c0[0],j[2][1]-a.c0[1]],rb:[j[2][0]-b.c0[0],j[2][1]-b.c0[1]],lo:j[4],hi:j[5],k:j[6]}}),rot=(a,p)=>{const c=Math.cos(a),s=Math.sin(a);return[c*p[0]-s*p[1],s*p[0]+c*p[1]]},
     lim=(j,C,al)=>{const w=j.a.ii+j.b.ii,l=-C/(w+al);j.a.a-=l*j.a.ii;j.b.a+=l*j.b.ii};
   // 1こまの中の細かい1歩(位置で拘束を解く。XPBD)
   function sub(tone){for(const b of B){b.px=b.x;b.py=b.y;b.pa=b.a;b.vy+=G*H;b.x+=b.vx*H;b.y+=b.vy*H;b.a+=b.w*H}
+    if(flat){const r=B[lean].a,e=flat*Math.PI/2-r,to=r+Math.atan2(Math.sin(e),Math.cos(e));for(const i of K.lie){const b=B[i];b.a+=cl(to-b.a,-.8,.8)*250*H*H-b.w*H*(1-Math.exp(-60*H))}}
     for(let i=0;i<L.length;i++){const j=L[i],r=j.b.a-j.a.a;if(r<j.lo)lim(j,r-j.lo,0);else if(r>j.hi)lim(j,r-j.hi,0);const k=j.k*tone[i];if(k>0)lim(j,j.b.a-j.a.a,1/(k*H*H))}
     for(const j of L){const a=j.a,b=j.b,p=rot(a.a,j.ra),q=rot(b.a,j.rb),dx=b.x+q[0]-a.x-p[0],dy=b.y+q[1]-a.y-p[1],C=Math.hypot(dx,dy);if(C<1e-12)continue;const nx=dx/C,ny=dy/C,ca=p[0]*ny-p[1]*nx,cb=q[0]*ny-q[1]*nx,l=C/(a.im+b.im+ca*ca*a.ii+cb*cb*b.ii);a.x+=l*nx*a.im;a.y+=l*ny*a.im;a.a+=l*ca*a.ii;b.x-=l*nx*b.im;b.y-=l*ny*b.im;b.a-=l*cb*b.ii}
-    for(const b of B)for(const P of b.P){if(b.y+Math.hypot(P[0],P[1])<0)continue;let q=rot(b.a,P);const y=b.y+q[1];if(y<=0)continue;const w=b.im+q[0]*q[0]*b.ii,l=y/w;b.y-=l*b.im;b.a-=l*q[0]*b.ii;q=rot(b.a,P);const q0=rot(b.pa,P),s=b.x+q[0]-b.px-q0[0],ws=b.im+q[1]*q[1]*b.ii,f=cl(s/ws,-MU*l,MU*l);b.x-=f*b.im;b.a+=f*q[1]*b.ii}
+    for(const b of B)for(const P of b.P){if(b.y+Math.hypot(P[0],P[1])<0)continue;let q=rot(b.a,P);const y=b.y+q[1];if(y<=0)continue;const w=b.im+q[0]*q[0]*b.ii,l=y/w;b.y-=l*b.im;b.a-=l*q[0]*b.ii;q=rot(b.a,P);const q0=rot(b.pa,P),s=b.x+q[0]-b.px-q0[0],ws=b.im+q[1]*q[1]*b.ii,f=cl(s/ws,-mu*l,mu*l);b.x-=f*b.im;b.a+=f*q[1]*b.ii}
     for(const b of B){b.vx=(b.x-b.px)/H;b.vy=(b.y-b.py)/H;b.w=(b.a-b.pa)/H}
     // 関節のまさつ
     for(const j of L){const d=(j.b.w-j.a.w)*(1-Math.exp(-5*H)),t=d/(j.a.ii+j.b.ii);j.a.w+=t*j.a.ii;j.b.w-=t*j.b.ii}}
@@ -797,7 +806,7 @@ M.createRagdoll=function(v){const R=rest(v),K=R.K,B=R.B.map(b=>({c0:[b.x,b.y],x:
       for(const i of bs0){if(c&&seen.has(i)&&i<3)continue;const p=inv0(B[i],q),t=T(p,c);tr(p,Math.hypot(t[0]-q[0],t[1]-q[1]))}
       for(const j of C){const J=K.J[j];for(const s of[.15,.5,.85]){let p=[J[2][0],J[2][1]+J[3]*(2*s-1)],f=s;const a=B[J[0]],b=B[J[1]],u=T0(a,J[2]),z=T0(b,J[2]),x=(u[0]+z[0])/2,y=(u[1]+z[1])/2;for(let k=0;k<10;k++){const d=rot(-(a.a+(b.a-a.a)*f),[q[0]-x,q[1]-y]);p=[J[2][0]+d[0],J[2][1]+d[1]];const t=cl((d[1]+J[3])/(2*J[3]),0,1);f=(f+t*t*(3-2*t))/2}const t=T(p,c);tr(p,Math.hypot(t[0]-q[0],t[1]-q[1]))}}});
     // 関節の内側に折りたたまれた所は、近い答えから少しずつ寄せる
-    {const c=be[2],er=p=>{const t=T(p,c);return[q[0]-t[0],q[1]-t[1]]};let p=[be[0],be[1]],d=er(p),e=Math.hypot(...d);for(let k=0;k<24&&e>5e-4;k++){const w=R.at(c,p[1]),a=B[w[0]].a,z=rot(-(a+(B[w[1]].a-a)*w[3]),d);let ok=false;for(const f of[.8,.4,.15,-.15]){const n=[p[0]+z[0]*f,p[1]+z[1]*f],g=er(n),h=Math.hypot(...g);if(h<e){p=n;d=g;e=h;ok=true;break}}if(!ok)break}be=[p[0],p[1],c]}
+    {const c=be[2],er=p=>{const t=T(p,c);return[q[0]-t[0],q[1]-t[1]]};let p=[be[0],be[1]],d=er(p),e=Math.hypot(...d);for(let k=0;k<30&&e>1e-5;k++){const w=R.at(c,p[1]),a=B[w[0]].a,z=rot(-(a+(B[w[1]].a-a)*w[3]),d);let ok=false;for(const f of[.8,.4,.15,-.15]){const n=[p[0]+z[0]*f,p[1]+z[1]*f],g=er(n),h=Math.hypot(...g);if(h<e){p=n;d=g;e=h;ok=true;break}}if(!ok)break}be=[p[0],p[1],c]}
     return be};
   // いまの姿の断面(絵と、狙い・層の計算の両方に使う)
   o.section=()=>{if(sec&&secV===o.ver)return sec;const S=R.S,P=S.P.map((q,i)=>{const c=R.ch[i],p=q.p.map(e=>T(e,c));let a=1e9,b=1e9,x=-1e9,y=-1e9;for(const e of p){a=Math.min(a,e[0]);b=Math.min(b,e[1]);x=Math.max(x,e[0]);y=Math.max(y,e[1])}return{...q,p,b:[a,b,x,y]}});let a=1e9,b=-1e9;for(const q of P){a=Math.min(a,q.b[0]);b=Math.max(b,q.b[2])}
@@ -809,14 +818,17 @@ M.createRagdoll=function(v){const R=rest(v),K=R.K,B=R.B.map(b=>({c0:[b.x,b.y],x:
   o.push=(p,X,Y,d,area)=>{if(area){const v=Math.min(25,p/D65);for(const b of B){b.vx+=d[0]*v;b.vy+=d[1]*v}}else{const q=o.inv([X,Y]),w=R.at(q[2],q[1]),b=B[w[3]<.5?w[0]:w[1]],rx=X-b.x,ry=Y-b.y;b.vx+=p*d[0]*b.im;b.vy+=p*d[1]*b.im;b.w+=p*(rx*d[1]-ry*d[0])*b.ii;
       // 1つの骨だけが速すぎるときは、運動量を体全体へ配る
       const s=Math.hypot(b.vx,b.vy);if(s>12){const f=1-12/s,ex=b.vx*f,ey=b.vy*f;b.vx-=ex;b.vy-=ey;for(const c of B){c.vx+=ex*b.m/D65;c.vy+=ey*b.m/D65}}b.w=cl(b.w,-30,30)}
-    for(const b of B){const s=Math.hypot(b.vx,b.vy);if(s>25){b.vx*=25/s;b.vy*=25/s}}o.st='fall';o.still=0;o.t=0};
+    for(const b of B){const s=Math.hypot(b.vx,b.vy);if(s>25){b.vx*=25/s;b.vy*=25/s}}o.st='fall';o.still=0;o.t=0;slip=slipT=flat=0;mu=MU};
   // 力が抜けた始まり:ひざが前へ折れる(前からの断面)・わずかに傾く(横からの断面)
-  o.buckle=()=>{if(v==='front'){B[3].w+=1.2;B[4].w-=1.2}else for(const b of B)b.vx+=.25*-b.y/R.hc*.95;o.st='fall';o.still=0;o.t=0};
+  o.buckle=()=>{if(isF(v)){B[3].w+=1.2;B[4].w-=1.2}else for(const b of B)b.vx+=.25*-b.y/R.hc*.95;o.st='fall';o.still=0;o.t=0};
   // tone:関節ごとの支える力(0 = 力が抜けている)
-  o.step=(dt,tone)=>{o.t+=dt;if(o.st==='up'){const u=Math.min(1,o.t/2.2),s=u*u*(3-2*u);const m=v==='front'?Math.sin(Math.PI*s):0;for(let i=0;i<B.length;i++)B[i].a=from.a[i]*(1-s)+m*[-.35,-.6,-.35,1.25,-.9,0][i];
+  o.step=(dt,tone)=>{o.t+=dt;if(o.st==='up'){const u=Math.min(1,o.t/2.2),s=u*u*(3-2*u);const m=isF(v)?Math.sin(Math.PI*s):0;for(let i=0;i<B.length;i++)B[i].a=from.a[i]*(1-s)+m*([-.35,-.6,-.35,1.25,-.9][i]||0);
       // 角度を戻しながら、関節をつなぎ直して地面に立たせる
       B[1].x=from.x*(1-s)+B[1].c0[0]*s;B[1].y=B[1].c0[1];const done=new Set([1]);for(let k=0;k<4;k++)for(const j of L){const ia=B.indexOf(j.a),ib=B.indexOf(j.b),p=rot(j.a.a,j.ra),q=rot(j.b.a,j.rb);if(done.has(ia)&&!done.has(ib)){j.b.x=j.a.x+p[0]-q[0];j.b.y=j.a.y+p[1]-q[1];done.add(ib)}else if(done.has(ib)&&!done.has(ia)){j.a.x=j.b.x+q[0]-p[0];j.a.y=j.b.y+q[1]-p[1];done.add(ia)}}const l=o.low();for(const b of B)b.y-=l;o.ver++;if(u>=1)o.st='stand';return true}
-    if(o.st!=='fall')return false;acc=Math.min(acc+dt,.1);while(acc>=H){acc-=H;sub(tone)}o.ver++;let e=0;for(const b of B)e=Math.max(e,Math.hypot(b.vx,b.vy),Math.abs(b.w)*.12);o.still=e<.06?o.still+dt:0;if(o.still>.35||o.t>14){o.st='rest';for(const b of B)b.vx=b.vy=b.w=0}return true};
+    if(o.st!=='fall')return false;acc=Math.min(acc+dt,.1);while(acc>=H){acc-=H;sub(tone)}o.ver++;let e=0;for(const b of B)e=Math.max(e,Math.hypot(b.vx,b.vy),Math.abs(b.w)*.12);o.still=e<.06?o.still+dt:0;// 頭と足だけで支える・脚が上がったままの姿で釣り合いかけたら、横たわる向きへゆっくり崩す(断面の2Dでは、奥行きの向きへ崩れることができないので、その代わり)
+      if(o.still>.15&&slip<3&&o.t<12){const n=a=>Math.atan2(Math.sin(a),Math.cos(a)),bad=B.some((b,i)=>-b.y>(i===1||i===2?.27:.36));if(bad){slip++;slipT=o.t;mu=.08;lean=isF(v)&&-B[3].y<.2?3:1;flat=n(B[lean].a)<0?-1:1;o.still=0}}
+      if(flat&&(o.t>slipT+3||!B.some(b=>-b.y>.22))){flat=0;mu=MU;o.still=0}
+      if(o.still>.35||o.t>14){o.st='rest';for(const b of B)b.vx=b.vy=b.w=0}return true};
   o.up=()=>{const n=a=>a-2*Math.PI*Math.round(a/(2*Math.PI)),k=B[1].a-n(B[1].a);for(const b of B)b.a-=k;from={a:B.map(b=>b.a),x:Math.abs(B[1].x)>3?B[1].c0[0]:B[1].x};o.st='up';o.t=0};
   o.settle=tone=>{for(let i=0;i<900&&o.st==='fall';i++)o.step(1/60,tone)};
   // 支える力:limp = 全身の力が抜けた。legs = 脚が体を支えられない(骨折・背骨の損傷)
@@ -1134,8 +1146,8 @@ const PRE={
 };
 let ovr=null;
 const st={spd:1,traj:false,pa:false,paB:0,tg:'siril',cat:'kin',pi:{},p:{},guard:false,far:false,part:0,N:1,ang:0,slat:false,rAng:false,rVel:false,dist:100,env:'gnd',alsRad:false,astrOn:false,astr:{who:'siril',i:0,full:false}};
-let cum;const aimBack=c=>{if(!c||!c.aim0)return;for(const k of['humanfront','humanside'])if(c.aim0[k])st.secP[k]=c.aim0[k];else delete st.secP[k];c.aim0=null};
-const resetCum=()=>{if(cum)aimBack(cum.human);cum={log:[]};for(const k in TG)cum[k]={lost:0,dmg:0,disk:0,faint:0,koge:0,hits:0,hp:0,idef:0}};resetCum();
+let cum;const aimBack=c=>{if(!c||!c.aim0)return;for(const k of[c.aimK+'front',c.aimK+'side'])if(c.aim0[k])st.secP[k]=c.aim0[k];else delete st.secP[k];c.aim0=null};
+const resetCum=()=>{if(cum){aimBack(cum.human);aimBack(cum.giant)}cum={log:[]};for(const k in TG)cum[k]={lost:0,dmg:0,disk:0,faint:0,koge:0,hits:0,hp:0,idef:0}};resetCum();
 const $=id=>document.getElementById(id);
 const SUP={'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
 const sci=x=>{if(!isFinite(x))return'∞';if(x===0)return'0';const a=Math.abs(x);if(a>=.01&&a<1e5)return(+x.toPrecision(3)).toLocaleString('ja-JP',{maximumFractionDigits:3});let e=Math.floor(Math.log10(a)),mn=x/10**e;if(Math.abs(mn)>=9.95){mn/=10;e++}return mn.toFixed(1)+'×10'+String(e).replace(/./g,c=>SUP[c])};
@@ -1327,40 +1339,42 @@ function shipSVG(g,t,cx,cy,R,H){const ph=H*.72,c=cum[t],S=g.ship,Ls=g.layers,tot
 function shipLab(g,t){const L=SHIP_L[t],rv=(cum[t]&&cum[t].rev)||1;return `${g.name} 船体(`+(rv>=L.length?`RHA 約${Math.round(g.effKE*1000)} mm相当`:`${L[0][0].replace(/^外板\((.*)\)$/,'外板 $1')}+未知の装甲`)+')'}
 // 戦車の断面(src2d/tank.js):狙う線が最初に当たる装甲板を求め、その厚さと「板の法線からの角」で1Dを計算する
 let secH=null,secE=null;
-const isBody=()=>st.tg==='human',secCar=()=>M2.TANK[st.tg],secOf=()=>{if(isBody()){const g=ragOf();return g?g.section():M2.BODY[st.secV||'front']}const s=secCar()[st.secV||'front'],w=cum[st.tg].wr;return w&&w.st===1?s.hull:s},incA=()=>secH&&secE===null?secH.deg:st.ang;
+// 体の断面を持つ標的。巨ケモは人間と同じ比率の断面を「体の単位」(身長 = 1.7)で持ち、長さを sc 倍して1Dに渡す
+const isBody=()=>st.tg==='human'||st.tg==='giant',bSC=()=>TG[st.tg].sc||1,bV=()=>(st.tg==='giant'?'g':'')+(st.secV||'front'),secCar=()=>M2.TANK[st.tg],secOf=()=>{if(isBody()){const g=ragOf();return g?g.section():M2.BODY[bV()]}const s=secCar()[st.secV||'front'],w=cum[st.tg].wr;return w&&w.st===1?s.hull:s},incA=()=>secH&&secE===null?secH.deg:st.ang;
 // 人間の断面:弾の通り道にある層を断面の形から求めて、1Dの層(HLs)に渡す。部位は、当たった所(弾が奥の部位へ届けば、そこ)で決める
 // 倒れる(src2d/ragdoll.js):人間の断面だけ。倒れている間は、断面の図形ごといまの姿に置き換わる
 // c.fall={why,sub,limp,legs,t} 倒れた理由。c.rag={front,side} 断面ごとの骨組み(向きを変えたら、その場で最後まで計算する)
-const ragOn=()=>st.rag!==false,ragOf=()=>{const c=cum&&cum.human,v=st.secV||'front';if(!c||!c.fall||!ragOn()||!m2on())return null;const R=c.rag=c.rag||{};if(!R[v]){R[v]=M2.createRagdoll(v);ragStart(R[v],c.fall);if(c.fall.old)R[v].settle(ragTone(R[v],c));const S=M2.BODY[v],P=(c.aim0||{})['human'+v]||S.def,h=M2.bodyRay(S,P,0);c.r0={v,p:M2.ragRest(v).inv(h?[h.X+.03,h.Y]:P)};st.secP=st.secP||{};st.secP['human'+v]=R[v].T(c.r0.p,c.r0.p[2])}return R[v].st==='stand'?null:R[v]},
-  ragStart=(g,F)=>{for(const p of F.push||[])g.push(p.p,p.v===g.v?p.X:0,p.v===g.v?p.Y:p.Y0,p.v===g.v?p.d:[1,0],p.area);if(F.limp||F.legs)g.buckle()},ragTone=(g,c)=>g.tone(!!ragLimp(c),!!(c.legs||0));
+const ragOn=()=>st.rag!==false,ragOf=()=>{const c=cum&&cum[st.tg],v=bV();if(!c||!c.fall||!ragOn()||!m2on())return null;const R=c.rag=c.rag||{};if(!R[v]){R[v]=M2.createRagdoll(v);ragStart(R[v],c.fall);if(c.fall.old)R[v].settle(ragTone(R[v],c));const S=M2.BODY[v],P=(c.aim0||{})['human'+v]||S.def,h=M2.bodyRay(S,P,0);c.r0={v,p:M2.ragRest(v).inv(h?[h.X+.03,h.Y]:P)};st.secP=st.secP||{};st.secP['human'+v]=R[v].T(c.r0.p,c.r0.p[2])}return R[v].st==='stand'?null:R[v]},
+  ragStart=(g,F)=>{const k=bSC()**3.5;for(const p of F.push||[])g.push(p.p/k,p.v===g.v?p.X:0,p.v===g.v?p.Y:p.Y0,p.v===g.v?p.d:[1,0],p.area);if(F.limp||F.legs)g.buckle()},ragTone=(g,c)=>g.tone(!!ragLimp(c),!!(c.legs||0));
 // 力が抜ける:死亡・意識なし(脳に酸素が届かない・脳震盪・脳の損傷)・首の骨の損傷。心停止は、脳の酸素が尽きて意識を失ったときに倒れる
 function ragLimp(c){if(c.hp>=100)return'死亡';if((c.ct!=null&&c.ct<.45)||(c.ko||0)>0||(c.brain!=null&&c.brain<=30))return'意識を失った';if((c.legs||0)>=3)return'首の骨が折れて、手足の力が抜けた';return''}
 const LEG_T=['','脚の骨が折れて、体を支えられない','背骨が折れて、脚の力が抜けた'];
 // 弾が体に渡した運動量(N·s):入る前と抜けた後の差。爆風は 200 × 火薬 kg^(2/3) ÷ 距離 m(Pa·s)× 受ける面積
-function ragPush(r,p){const kin=st.cat==='kin'||st.cat==='melee',N=Math.max(st.N,1),L=[],h=secH,at={X:h.X,Y:h.Y,d:h.d,v:h.v,Y0:h.Y},bl=(W,R)=>{const R1=Math.max(R,.05),A=Math.min(TG.human.A,Math.PI*4*R1*R1);if(W>0)L.push({...at,p:200*Math.cbrt(W*W)/R1*A,area:A>=.35?1:0})};
-  if(kin){const m=p.m||0,K=(r.KE||0)/N,mo=E=>Math.sqrt(Math.max(0,E*E+2*E*m*C*C))/C,f=r.comp?Math.min(.5,TG.human.A/(4*Math.PI*p.comp.r**2)):1,q=(mo(K)-(r.pass&&!r.comp?mo(Math.max(0,K-(r.Edep||0)/N)):0))*N*f;if(q>0)L.push({...at,p:q,area:0});if(r.comp&&!p.comp.nuc)bl(p.comp.hex*p.m/p.comp.m0*N,p.comp.r)}
+function ragPush(r,p){const kin=st.cat==='kin'||st.cat==='melee',N=Math.max(st.N,1),L=[],h=secH,at={X:h.X,Y:h.Y,d:h.d,v:h.v,Y0:h.Y},GA=TG[st.tg].A,bl=(W,R)=>{const R1=Math.max(R,.05),A=Math.min(GA,Math.PI*4*R1*R1);if(W>0)L.push({...at,p:200*Math.cbrt(W*W)/R1*A,area:A>=.5*GA?1:0})};
+  if(kin){const m=p.m||0,K=(r.KE||0)/N,mo=E=>Math.sqrt(Math.max(0,E*E+2*E*m*C*C))/C,f=r.comp?Math.min(.5,GA/(4*Math.PI*p.comp.r**2)):1,q=(mo(K)-(r.pass&&!r.comp?mo(Math.max(0,K-(r.Edep||0)/N)):0))*N*f;if(q>0)L.push({...at,p:q,area:0});if(r.comp&&!p.comp.nuc)bl(p.comp.hex*p.m/p.comp.m0*N,p.comp.r)}
   else if(st.cat==='exp')bl(p.Y*1000*N,p.r);
   return L}
 // 当たったとき:押された分と、骨の損傷を覚える(弾が届いてから動かす)
-function ragHit(r,c){if(!isBody()||!secH||!secH.body)return;const L=ragPush(r,st.p),inj=(r.inj||[]).join(),st0=c.fall;
-  if(st.cat==='kin'||st.cat==='melee'){const n=/首の骨の骨折/.test(inj)?3:/背骨の骨折/.test(inj)?2:/大腿骨の骨折|すねの骨の骨折|足の骨の骨折|骨盤の骨折/.test(inj)||r.pass&&st.part===1&&/断ち切|切断/.test(inj)?1:0;c.legs=Math.max(c.legs||0,n)}
-  c.pq=(c.pq||[]).concat(L);let v=0;for(const q of c.pq)v+=q.area?q.p/TG.human.M:M2.pushV(secH.v,q.p,q.Y);c.pushV=v}
+function ragHit(r,c){if(!isBody()||!secH||!secH.body)return;const L=ragPush(r,st.p),inj=(r.inj||[]).join(),SC=bSC(),Dw=Math.max(st.p.D||0,r.crater?2000*Math.min(r.crater,r.depth||0):0);
+  // 巨ケモ:骨の太さに比べて細い穴(人間に 2.3 mm の穴が開くのと同じ比率より小さい)では、骨は折れない
+  if((st.cat==='kin'||st.cat==='melee')&&(SC===1||Dw>=2.3*SC)){const n=/首の骨の骨折/.test(inj)?3:/背骨の骨折/.test(inj)?2:/大腿骨の骨折|すねの骨の骨折|足の骨の骨折|骨盤の骨折/.test(inj)||r.pass&&st.part===1&&/断ち切|切断/.test(inj)&&secH.lay.some(l=>/大腿骨|すねの骨|足の骨|骨盤/.test(l[0]))?1:0;c.legs=Math.max(c.legs||0,n)}
+  c.pq=(c.pq||[]).concat(L);let v=0;for(const q of c.pq)v+=q.area?q.p/TG[st.tg].M:M2.pushV(secH.v,q.p/SC**3,q.Y);c.pushV=v}
 // 毎こま:倒れる条件を見て、骨組みを動かす。弾が飛んでいる間は止めておく
-function ragStep(dt){const c=cum.human;if(!isBody()||!m2on()||!ragOn()||busy||hitPend||!secH||!secH.body||c.lost>=TG.human.M)return;const Q=c.pq||[],lp=ragLimp(c),lg=c.legs||0,go=!c.fall&&(lp||lg||(c.pushV||0)>=M2.PUSH_V);
-  if(go){const pv=(c.pushV||0)>=M2.PUSH_V;c.fall={why:pv?`押されて倒れた(約 ${+Math.min(25,c.pushV).toPrecision(2)} m/s)`:lp?'力が抜けて倒れた':'支えを失って倒れた',sub:lp||LEG_T[Math.min(lg,2)]||'踏みとどまれなかった',limp:!!lp,legs:lg,push:Q};c.pq=null;c.pushV=0;c.aim0=c.aim0||{...(st.secP||{})};c.up=0;const g=ragOf();if(noAnim())g.settle(ragTone(g,c));clog('human',c.fall.why+(pv&&!(lp||lg)?'':`:${c.fall.sub}`));ragAim(g);if(g.st!=='fall')c.fall.old=1;render();return}
+function ragStep(dt0){const c=cum[st.tg],g0=TG[st.tg],SC=g0.sc||1,vs=Math.sqrt(SC);if(!isBody()||!m2on()||!ragOn()||busy||hitPend||!secH||!secH.body||c.lost>=g0.M)return;let dt=dt0*(+st.spd||1)/vs;const Q=c.pq||[],lp=ragLimp(c),lg=c.legs||0,go=!c.fall&&(lp||lg||(c.pushV||0)>=M2.PUSH_V*vs);
+  if(go){const pv=(c.pushV||0)>=M2.PUSH_V*vs;c.fall={why:pv?`押されて倒れた(約 ${+Math.min(25*vs,c.pushV).toPrecision(2)} m/s)`:lp?'力が抜けて倒れた':'支えを失って倒れた',sub:lp||LEG_T[Math.min(lg,2)]||'踏みとどまれなかった',limp:!!lp,legs:lg,push:Q};c.pq=null;c.pushV=0;c.aimK='human'+(st.tg==='giant'?'g':'');c.aim0=c.aim0||{...(st.secP||{})};c.up=0;const g=ragOf();if(noAnim())g.settle(ragTone(g,c));clog(st.tg,c.fall.why+(pv&&!(lp||lg)?'':`:${c.fall.sub}`));ragAim(g);if(g.st!=='fall')c.fall.old=1;render();return}
   if(!c.fall){if(Q.length){c.pq=null;c.pushV=0}return}
   const g=ragOf();if(!g){c.fall=c.rag=c.r0=null;aimBack(c);render();return}
-  if(Q.length){let w=0;for(const q of Q)w+=q.p;if(w>1){if(g.st==='up')c.fall.why='押されて倒れた';c.r0={v:g.v,p:g.inv([secH.X+secH.d[0]*.03,secH.Y+secH.d[1]*.03])};for(const q of Q)g.push(q.p,q.X,q.Y,q.d,q.area);if(noAnim())g.settle(ragTone(g,c))}c.pq=null;c.pushV=0}
+  if(Q.length){let w=0;for(const q of Q)w+=q.p;if(w/SC**3/vs>1){if(g.st==='up')c.fall.why='押されて倒れた';c.r0={v:g.v,p:g.inv([secH.X+secH.d[0]*.03,secH.Y+secH.d[1]*.03])};for(const q of Q)g.push(q.p/SC**3/vs,q.X,q.Y,q.d,q.area);if(noAnim())g.settle(ragTone(g,c))}c.pq=null;c.pushV=0}
   if(lp&&c.fall.sub!==lp&&g.st!=='up'){c.fall.sub=lp}
   // 意識があり、脚も背骨も無事なら、少しして立ち上がる
-  if(!lp&&!lg&&g.st==='rest'){c.up=(c.up||0)+dt;if(c.up>2){c.up=0;g.up();c.fall.why='立ち上がる';clog('human','立ち上がった');render();for(const k in c.rag)if(c.rag[k]!==g)delete c.rag[k];if(noAnim())g.step(3)}}else if(g.st==='up'&&(lp||lg)){c.fall.why=lp?'力が抜けて倒れた':'支えを失って倒れた';c.fall.sub=lp||LEG_T[Math.min(lg,2)];c.fall.limp=!!lp;c.fall.legs=lg;g.st='fall';g.still=0;g.t=0}
-  const s0=g.st;if(g.step(dt,ragTone(g,c))){bodyView().wake();if(bleedG&&bleedG.body&&bleedG.follow)bleedG.ox=Wd0()/2-g.cx*bleedG.pxm;if(s0==='fall'&&g.st==='rest'){c.fall.old=1;ragAim(g);render()}}}
+  if(!lp&&!lg&&g.st==='rest'){c.up=(c.up||0)+dt;if(c.up>2){c.up=0;g.up();c.fall.why='立ち上がる';clog(st.tg,'立ち上がった');render();for(const k in c.rag)if(c.rag[k]!==g)delete c.rag[k];if(noAnim())g.step(3)}}else if(g.st==='up'&&(lp||lg)){c.fall.why=lp?'力が抜けて倒れた':'支えを失って倒れた';c.fall.sub=lp||LEG_T[Math.min(lg,2)];c.fall.limp=!!lp;c.fall.legs=lg;g.st='fall';g.still=0;g.t=0}
+  const s0=g.st;let mv=false;for(;dt>1e-9;dt-=.1)mv=g.step(Math.min(dt,.1),ragTone(g,c))||mv;if(mv){if(g.st!=='rest')c.fall.T=g.t*vs;if(SC>1&&g.st!=='rest'){const rs=c.rs=(c.rs||0)+dt0*(+st.spd||1);c.rt=(c.rt||0)+dt0;if(c.rt>=1||c.rt>=.12&&rs>=4){c.rt=c.rs=0;if(g.st==='fall')ragAim(g);const ln=$('v-line').textContent;render();$('v-line').textContent=ln}}bodyView().wake();if(bleedG&&bleedG.body&&bleedG.follow)bleedG.ox=Wd0()/2-g.cx*bleedG.pxm;if(s0==='fall'&&g.st==='rest'){c.fall.old=1;ragAim(g);render()}}}
 const Wd0=()=>$('scene').clientWidth;
 // 倒れたら、体の同じ所を狙い続ける
-function ragAim(g){const c=cum.human;if(!c.r0||c.r0.v!==g.v)return;const q=g.T(c.r0.p,c.r0.p[2]);st.secP['human'+g.v]=q}
+function ragAim(g){const c=cum[st.tg];if(!c.r0||c.r0.v!==g.v)return;const q=g.T(c.r0.p,c.r0.p[2]);st.secP['human'+g.v]=q}
 const BODY_EL=[2000,8000,300],BODY_NM=['胴体','四肢','頭'],BODY_MAT={'皮膚':'skin','頭皮':'skin','皮下脂肪':'fat','筋肉':'muscle','背筋':'muscle','肺と心臓':'lung','首の血管と気管':'lung','脳':'brain','肝臓':'brain','胃':'brain','腸':'brain'};
-function bodyFind(P0){if(!m2on())return null;const S=secOf(),kin=st.cat==='kin'||st.cat==='melee',e=(kin?(secE??st.ang):0)*Math.PI/180,v=st.secV||'front',key='human'+v;st.secP=st.secP||{};const P=P0||st.secP[key]||S.def;let h=M2.bodyRay(S,P,e);if(!h&&P0)return null;if(!h){const[a,b]=M2.bodyRange(S,e),c=cl(M2.aimPos(P,e),a,b);for(let i=0;i<=80&&!h;i++)for(const q of[c+i*.01,c-i*.01])if(!h&&q>=a&&q<=b)h=M2.bodyRay(S,M2.aimFrom(q,e),e)}if(!h)return null;
-  const lay=h.seg.filter(g=>g.m).map(g=>{const m=g.nm.replace(/\(.*\)/,'');return[g.nm,Math.round((g.b-g.a)*1e6)/1e3,...HM(BODY_MAT[m]||'bone'),M2.BODYCOL[g.m],g.reg]}),T=lay.reduce((a,l)=>a+l[1],0)/1000,rg=lay[0][5];st.part=kin?rg:0;
+function bodyFind(P0){if(!m2on())return null;const S=secOf(),kin=st.cat==='kin'||st.cat==='melee',e=(kin?(secE??st.ang):0)*Math.PI/180,v=bV(),SC=bSC(),key='human'+v;st.secP=st.secP||{};const P=P0||st.secP[key]||S.def;let h=M2.bodyRay(S,P,e);if(!h&&P0)return null;if(!h){const[a,b]=M2.bodyRange(S,e),c=cl(M2.aimPos(P,e),a,b);for(let i=0;i<=80&&!h;i++)for(const q of[c+i*.01,c-i*.01])if(!h&&q>=a&&q<=b)h=M2.bodyRay(S,M2.aimFrom(q,e),e)}if(!h)return null;
+  const lay=h.seg.filter(g=>g.m).map(g=>{const m=g.nm.replace(/\(.*\)/,'');return[g.nm,Math.round((g.b-g.a)*1e6)/1e3*SC,...HM(BODY_MAT[m]||'bone'),M2.BODYCOL[g.m],g.reg]}),T=lay.reduce((a,l)=>a+l[1],0)/1000,rg=lay[0][5];st.part=kin?rg:0;
   return{body:1,sec:S,v,X:h.X,Y:h.Y,d:h.d,n:[-h.d[0],-h.d[1]],e,ang:0,deg:0,y:0,seg:h.seg,L:h.seg[h.seg.length-1].b,lay,pl:{k:'body',nm:'',t:T},sig:['human',v,h.X.toFixed(4),h.Y.toFixed(4),e.toFixed(4)].join(),part:[BODY_NM[st.part],T,0,BODY_EL[st.part]]}}
 const bodyReg=dep=>{let z=0,o=secH.lay[0][5];for(const l of secH.lay){if(z>=dep-5e-4)break;z+=l[1]/1000;if(l[5]===2||l[5]===0&&o===1)o=l[5]}return o};
 // 今の断面の部位の名前(高さで決める)
@@ -1511,7 +1525,7 @@ function penRHA(p,v){const m=p.m,L=p.L/100,D=p.D/1000,A=Math.PI*D*D/4,b=v/C,KE=b
 // 貫通力の倍率:APFSDS ×0.7、普通の徹甲弾 ×0.85、単発のHEAT ×0.4、タンデム弾頭(先にERAを起爆させる)は無効化。一度作動した場所は空になる
 // 超高速衝突のクレーター:弾が蒸発してクレーターを掘った場所は、掘った深さ(RHA相当)だけ装甲が薄くなる。次の弾も同じ場所に当たるとして、見通し厚さから引く。貫通した場所は穴が開いたまま
 // 2D断面(src2d):鋼板(ティーガーI)だけ。数値の計算は1Dのままで、2Dは形だけを足す。狙った高さ st.aimY(m、下が+)は、前のクレーターに当たるかどうかだけに使う
-const m2can=()=>st.tg==='plate'||st.tg==='panther'||st.tg==='human'||isStarT(),m2on=()=>m2can()&&st.m2!==false&&!st.pa&&typeof M2!=='undefined';
+const m2can=()=>st.tg==='plate'||st.tg==='panther'||isBody()||isStarT(),m2on=()=>m2can()&&st.m2!==false&&!st.pa&&typeof M2!=='undefined';
 const pitOf=(g,ce)=>{const c=cum[st.tg];if(!c)return 0;let v=c['pit'+st.part]||0;if(secH)v=(c.pits||[]).reduce((a,q)=>q.k===secH.pl.k&&Math.abs(q.y-secH.y)<q.r?a+q.d:a,0);return v*(ce&&g.effKE?g.effCE/g.effKE:1)};
 let eraLast=null;
 function eraK(g,p,v,ce,melee,b0){eraLast=null;if(!g.era||melee||cum[st.tg].eraGone||b0>=.1)return 1;const trig=ce||((p.D||0)>=20&&v>=400);if(!trig)return 1;
@@ -2368,24 +2382,26 @@ function m2View(){if(!m2v)m2v=M2.create({canvas:$('m2c'),color:bbCol,noAnim,hot:
 // 画面に入れる高さ(m):自動は弾の太さ・掘れる深さに合わせる
 function m2Span(r){if(st.m2zoom>0)return st.m2zoom;const D=(st.cat==='kin'||st.cat==='melee')?(st.p.D||10)/1000:.05,rc=Math.cbrt(3*Math.min(r.lost||0,785)/7850/(2*Math.PI));return cl(Math.max(12*D,6*rc,.25,2.5*part()[1]),.25,1.6)}
 // カメラ:全体なら戦車を画面に収め、それ以外は当たる所(跳弾が次の板に当たるなら、そこまで)を中に置く
-function bodyCam(Wd,H){const S=secH.sec,g=ragOf(),far=g&&(!(st.m2zoom>0)||g.st!=='rest');if(far&&cum.human.lost<TG.human.M){const k=Math.min(Wd/2.7,(H-60)/1.8);return{k,ox:Wd/2-(g.st==='rest'?(S.box[0]+S.box[1])/2:g.cx)*k,oy:H-34,whole:true,follow:1}}const whole=st.m2zoom===-1||cum.human.lost>=TG.human.M;if(whole){const k=Math.min(Wd/1.2,(H-44)/1.72);if(cum.human.lost>=TG.human.M)return{k,ox:Wd/2,oy:H-24,whole};return{k,ox:Wd/2-(S.box[0]+S.box[1])/2*k,oy:H-24,whole}}
-  const sp=st.m2zoom>0?st.m2zoom:.62,k=H/sp,m=Math.min(secH.L,.3)/2;return{k,ox:Wd*.5-(secH.X+secH.d[0]*m)*k,oy:H*.5-(secH.Y+secH.d[1]*m)*k,whole}}
+function bodyCam(Wd,H){const S=secH.sec,g=ragOf(),top=S.top||1.7,lost=cum[st.tg].lost>=TG[st.tg].M,far=g&&(!(st.m2zoom>0)||g.st!=='rest'&&bSC()===1);if(far&&!lost){const k=Math.min(Wd/2.7,(H-60)/(top+.1));return{k,ox:Wd/2-(g.st==='rest'?(S.box[0]+S.box[1])/2:g.cx)*k,oy:H-34,whole:true,follow:1}}const whole=st.m2zoom===-1||lost;if(whole){const k=Math.min(Wd/1.2,(H-44)/(top+.02));if(lost)return{k,ox:Wd/2,oy:H-24,whole};return{k,ox:Wd/2-(S.box[0]+S.box[1])/2*k,oy:H-24,whole}}
+  const sp=st.m2zoom>0?st.m2zoom:.62,k=H/sp,m=Math.min(secH.L,.3,sp*.5)/2;return{k,ox:Wd*.5-(secH.X+secH.d[0]*m)*k,oy:H*.5-(secH.Y+secH.d[1]*m)*k,whole}}
+// 拡大の選択肢:巨ケモは体に合わせて大きくする(値は「体の単位」)
+function zoomOpt(){const g=st.tg==='giant',e=$('m2-zoom'),k=g?'g':'';if((e.dataset.k||'')===k)return;e.dataset.k=k;const s=TG.giant.sc;e.innerHTML='<option value="0">自動</option><option value="-1">全体</option>'+(g?[['1 km',1e3/s],['500 m',500/s],['100 m',100/s],['10 m',10/s],['1 m',1/s]]:[['2 m',2],['1 m',1],['50 cm',.5],['25 cm',.25],['10 cm',.1]]).map(q=>`<option value="${q[1]}">${q[0]}</option>`).join('');if(st.m2zoom>0)st.m2zoom=0;e.value=st.m2zoom||0}
 let bodyV=null,bodyPt={};
 function bodyView(){if(!bodyV)bodyV=M2.createBody({canvas:$('m2c'),noAnim});return bodyV}
-const ragRow=r=>{const L=ragPush(r,st.p);let q=0,v=0;for(const l of L){q+=l.p;v+=l.area?l.p/TG.human.M:M2.pushV(secH.v,l.p,l.Y)}const n=x=>x<.01?'0.01 未満':x>=1e3?sci(x):String(+x.toPrecision(2)),up=!ragOf();return['体を押す力',q>0?`運動量 ${n(q)} N·s`+(up?` ⋅ 体の速さ ${n(v)} m/s(${v>=M2.PUSH_V?'踏みとどまれずに倒れる':'踏みとどまれる'})`:''):'なし']};
-const ragNote=()=>{const c=cum.human,F=c.fall;if(!F||!ragOf())return'';return ragOf().st==='up'?'立ち上がる':F.why+(/^押/.test(F.why)&&!F.limp&&!F.legs?'':' ⋅ '+F.sub)};
-function bodySync(r,vw,Wd,H,gone){const S=secH.sec,cc=cum.human;const z=bodyZone();
-  $('m2-aimv').textContent=`高さ ${Math.round(-secH.Y*100)} cm`;const q=$('m2-aim'),[a,b]=M2.bodyRange(S,secH.e);q.min=Math.ceil(a*100);q.max=Math.floor(b*100);q.value=M2.aimPos([secH.X,secH.Y],secH.e)*100;const e=$('m2-pl'),key='human'+secH.v;if(e.dataset.k!==key){e.dataset.k=key;e.innerHTML=S.T.map(t=>`<option value="${t[0]}">${t[0]}</option>`).join('')}e.value=z;$('m2-view').value=secH.v;
-  bodyView().sync({on:true,W:Wd,H,k:vw.k,ox:vw.ox,oy:vw.oy,whole:vw.whole,follow:vw.follow,rag:ragOf(),note:ragNote(),v:secH.v,sec:S,path:ragOf()?ragOf().path():bodyPt[secH.v],hitSeg:{X:secH.X,Y:secH.Y,dx:secH.d[0],dy:secH.d[1],L:secH.L},marks:(cc.marks||[]).filter(m=>m.d3),clean:!(cc.marks||[]).length,gone,busy,label:`${z} ⋅ 通り道の厚さ ${fL(secH.part[1])}`})}
+const ragRow=r=>{const L=ragPush(r,st.p);let q=0,v=0;for(const l of L){q+=l.p;v+=l.area?l.p/TG[st.tg].M:M2.pushV(secH.v,l.p/bSC()**3,l.Y)}const n=x=>x<.01?'0.01 未満':x>=1e3?sci(x):String(+x.toPrecision(2)),up=!ragOf();return['体を押す力',q>0?`運動量 ${n(q)} N·s`+(up?` ⋅ 体の速さ ${n(v)} m/s(${v>=M2.PUSH_V*Math.sqrt(bSC())?'踏みとどまれずに倒れる':'踏みとどまれる'})`:''):'なし']};
+const ragNote=()=>{const c=cum[st.tg],F=c.fall,g=ragOf();if(!F||!g)return'';return (bSC()>1&&g.st!=='rest'?`実時間 ${Math.round(g.t*Math.sqrt(bSC()))} 秒 ⋅ `:'')+(g.st==='up'?'立ち上がる':F.why+(/^押/.test(F.why)&&!F.limp&&!F.legs?'':' ⋅ '+F.sub)+(bSC()>1&&g.st==='rest'&&F.T?` ⋅ 約 ${Math.round(F.T)} 秒かけて倒れた`:''))};
+function bodySync(r,vw,Wd,H,gone){const S=secH.sec,cc=cum[st.tg],SC=bSC();const z=bodyZone();
+  $('m2-aimv').textContent=SC>1?`高さ ${fL(-secH.Y*SC)}`:`高さ ${Math.round(-secH.Y*100)} cm`;const q=$('m2-aim'),[a,b]=M2.bodyRange(S,secH.e);q.min=Math.ceil(a*100);q.max=Math.floor(b*100);q.value=M2.aimPos([secH.X,secH.Y],secH.e)*100;const e=$('m2-pl'),key='human'+secH.v;if(e.dataset.k!==key){e.dataset.k=key;e.innerHTML=S.T.map(t=>`<option value="${t[0]}">${t[0]}</option>`).join('')}e.value=z;$('m2-view').value=st.secV||'front';
+  bodyView().sync({on:true,sc:SC,W:Wd,H,k:vw.k,ox:vw.ox,oy:vw.oy,whole:vw.whole,follow:vw.follow,rag:ragOf(),note:ragNote(),v:secH.v,sec:S,path:ragOf()?ragOf().path():bodyPt[secH.v],hitSeg:{X:secH.X,Y:secH.Y,dx:secH.d[0],dy:secH.d[1],L:secH.L},marks:(cc.marks||[]).filter(m=>m.d3),clean:!(cc.marks||[]).length,gone,busy,label:`${z} ⋅ 通り道の厚さ ${fL(secH.part[1])}`})}
 // 人間の傷を断面に置く:深さ・抜けたか・失われた量は1Dのまま。連射は着弾を少し散らす
-function bodyMark(r,p,m,i){const kin=st.cat==='kin'||st.cat==='melee',D=kin?(p.D||10)/1000:0;let h=secH;if((st.vk||0)+i>0){const o=(Math.random()-.5)*cl(12*D,.02,.12),q=M2.bodyRay(secH.sec,[secH.X-secH.d[1]*o,secH.Y+secH.d[0]*o],secH.e);if(q)h={...q,L:q.seg[q.seg.length-1].b}}
-  const W=bodyMark1(r,p,m,h,kin,D),g=ragOf()||M2.ragRest(secH.v);W.rp=M2.woundPoly(W).map(P=>P.map(q=>g.inv(q)));W.r0=g.inv([W.X+W.dx*.004,W.Y+W.dy*.004]);{const l=Math.max(.01,Math.min(W.s*.9,.12));W.r1=g.inv([W.X+W.dx*l,W.Y+W.dy*l])}return W}
+function bodyMark(r,p,m,i){const kin=st.cat==='kin'||st.cat==='melee',SC=bSC(),D=kin?(p.D||10)/1000/SC:0;let h=secH;if((st.vk||0)+i>0){const o=(Math.random()-.5)*(SC>1?Math.max(12*D,.012):cl(12*D,.02,.12)),q=M2.bodyRay(secH.sec,[secH.X-secH.d[1]*o,secH.Y+secH.d[0]*o],secH.e);if(q)h={...q,L:q.seg[q.seg.length-1].b}}
+  const W=bodyMark1(r,p,m,h,kin,D),g=ragOf()||M2.ragRest(secH.v);W.rp=M2.woundPoly(W).map(P=>P.map(q=>g.inv(q)));{const e=.004/Math.sqrt(SC);W.r0=g.inv([W.X+W.dx*e,W.Y+W.dy*e])}{const l=Math.max(.01,Math.min(W.s*.9,.12));W.r1=g.inv([W.X+W.dx*l,W.Y+W.dy*l])}return W}
 function bodyMark1(r,p,m,h,kin,D){
-  const V=(r.lost===Infinity?TG.human.M:r.lost||0)/1060/Math.max(st.N,1),dep=m.dep,pass=m.pass,bt=!!r.blunt&&!pass,ch=kin&&!bt&&(pass||!(r.crater||r.comp)),s=pass?h.L:dep>0?M2.depAt(h.seg,dep):0,Ed=(r.Edep||0)/Math.max(st.N,1),cav=[];
+  const SC=bSC(),V=(r.lost===Infinity?TG[st.tg].M:r.lost||0)/1060/Math.max(st.N,1)/SC**3,dep=m.dep/SC,pass=m.pass,bt=!!r.blunt&&!pass,ch=kin&&!bt&&(pass||!(r.crater||r.comp)),s=pass?h.L:dep>0?M2.depAt(h.seg,dep):0,Ed=(r.Edep||0)/Math.max(st.N,1),cav=[];
   // 一時空洞の太さ:長さあたりに落としたエネルギー ÷ (π × 1 MPa)。最大 12 cm。絵だけに使う
-  if(ch&&r.es){let z=0;const M=28,at=x=>{let a=0;for(const[l,e]of r.es){if(x<=a+l||l===r.es[r.es.length-1][0]&&x<=a+l+.02)return e/Math.max(l,1e-4);a+=l}return 0},tis=x=>{let a=0;for(const g of h.seg){if(x<g.b)return g.m?a+x-g.a:-1;if(g.m)a+=g.b-g.a}return a};for(let j=0;j<=M;j++){const t=tis(s*j/M);cav.push(t<0?0:Math.min(.12,Math.sqrt(at(t)/(Math.PI*1e6))))}for(let k=0;k<2;k++)for(let j=1;j<M;j++)cav[j]=(cav[j-1]+2*cav[j]+cav[j+1])/4}
-  else{const a=bt?Math.min(.03,Math.sqrt(Ed/2e5)*.3):kin||st.cat==='anti'||st.cat==='exp'?Math.min(.1,Math.cbrt(Ed/3e6)):0;cav.push(a,a)}
-  return{v:secH.v,X:h.X,Y:h.Y,dx:h.d[0],dy:h.d[1],s:Math.max(s,.001),dep,pass,blunt:bt,rh:ch?Math.max(D*.55,Math.sqrt(V/(Math.PI*Math.max(dep,1e-3)))):0,rc:!ch&&!bt?Math.min(m.rc,1):0,rb:bt?Math.max(.02,D*.7):0,kb:cl(Ed/250,.15,.75),burn:st.cat==='heat'||!!p.Tw&&p.Tw>1000||st.cat==='anti',E:Ed,cav,fresh:1}}
+  if(ch&&r.es){let z=0;const M=28,at=x=>{let a=0;for(const[l,e]of r.es){if(x<=a+l||l===r.es[r.es.length-1][0]&&x<=a+l+.02)return e/Math.max(l,1e-4);a+=l}return 0},tis=x=>{let a=0;for(const g of h.seg){if(x<g.b)return g.m?a+x-g.a:-1;if(g.m)a+=g.b-g.a}return a};for(let j=0;j<=M;j++){const t=tis(s*j/M);cav.push(t<0?0:Math.min(.12,Math.sqrt(at(t*SC)/(Math.PI*1e6))/SC))}for(let k=0;k<2;k++)for(let j=1;j<M;j++)cav[j]=(cav[j-1]+2*cav[j]+cav[j+1])/4}
+  else{const a=bt?Math.min(.03,Math.sqrt(Ed/2e5)*.3/SC):kin||st.cat==='anti'||st.cat==='exp'?Math.min(.1,Math.cbrt(Ed/3e6)/SC):0;cav.push(a,a)}
+  return{v:secH.v,X:h.X,Y:h.Y,dx:h.d[0],dy:h.d[1],s:Math.max(s,.001/SC),dep,pass,blunt:bt,rh:ch?Math.max(D*.55,Math.sqrt(V/(Math.PI*Math.max(dep,1e-3/SC)))):0,rc:!ch&&!bt?Math.min(m.rc/SC,1):0,rb:bt?Math.max(.02/SC,D*.7):0,kb:cl(Ed/250/SC**2,.15,.75),burn:st.cat==='heat'||!!p.Tw&&p.Tw>1000||st.cat==='anti',E:Ed,cav,fresh:1}}
 // 星の子の断面の絵
 const starSh=()=>{const t=st.tg,g=TG[t],f=g.type!=='deg'?1-cum[t].lost/g.M:1;if(!(f>0))return 1;return Math.max(.05,Math.cbrt(Math.max(f,0)))};
 function starCam(Wd,H){const h=secH,z=st.m2zoom>0?st.m2zoom:0,x0=h.arm?h.arm.x-h.arm.r:-h.R;if(!z||z>=2.6*h.R){const k=Math.min(H*.74/(2*h.R),Wd*.62/(h.R-x0));return{k:z?Math.min(k,H/z):k,ox:Wd*.47-(h.R+x0)/2*k,oy:H*.52,whole:1}}const k=H/z,q=starSh();return{k,ox:Wd*.42-h.X*k*q,oy:H*.5-h.Y*k*q,whole:0}}
@@ -2451,7 +2467,7 @@ function draw(r){
   slabG=mb||ms?null:m2?(()=>{const q=r.trap?r.trap[r.trap.length-1].h:secH,T=q.pl.t/Math.max(Math.cos(q.deg*Math.PI/180),.2),X=vw.ox+q.X*vw.k,Y=vw.oy+q.Y*vw.k;return{x0:X,x1:X+q.d[0]*T*vw.k,y:Y+q.d[1]*T*vw.k,dir:Math.atan2(q.d[1],q.d[0]),ppm:vw.k,th:part()[1],H:H*.72}})():(g.type==='plate')&&remF>0?{x1:cx+R,x0:cx-R,y:cy,ppm:part()[1]>0?2*R/part()[1]:0,th:part()[1],H:H*.72}:null;
   if(cum[t].activ&&remF>0){const k=Math.min(1,cum[t].activ/4),gx0=ms?ex:g.type==='plate'||g.type==='human'?cx-R+3:cx-R*.85;o+=`<defs><radialGradient id="actg"><stop offset="0" stop-color="#e9e2ff" stop-opacity=".95"/><stop offset=".45" stop-color="#9aa8ff" stop-opacity=".55"/><stop offset="1" stop-color="#7a5cff" stop-opacity="0"/></radialGradient></defs><circle cx="${gx0}" cy="${cy}" r="${14+18*k}" fill="url(#actg)"><animate attributeName="opacity" values=".65;1;.65" dur="2.4s" repeatCount="indefinite"/></circle>`+lab(gx0,cy+34+18*k,'放射化')}
   if(mb&&!bodyPt[secH.v])bodyPt[secH.v]=M2.bodyPath(M2.BODY[secH.v]);
-  bleedG=mb?(remF<=0?null:{t,body:1,v:secH.v,part:st.part,ox:vw.ox,oy:vw.oy,pxm:vw.k,follow:vw.follow,clip:bodyPt[secH.v],R:.14*vw.k,ph:.7*vw.k}):TG[t].type==='human'?{t,part:st.part,x0:cx-R,cx,cy,R,ph:H*.72,pxm:2*R/part()[1],T:part()[1]}:null;
+  bleedG=mb?(remF<=0?null:{t,body:1,v:secH.v,part:st.part,ox:vw.ox,oy:vw.oy,pxm:vw.k,sc:bSC(),follow:vw.follow,clip:bodyPt[secH.v],R:.14*vw.k,ph:.7*vw.k}):TG[t].type==='human'?{t,part:st.part,x0:cx-R,cx,cy,R,ph:H*.72,pxm:2*R/part()[1],T:part()[1]}:null;
   if((g.type==='plate'||g.type==='human')&&remF>0&&!m2)o+=drawMarks(t,g,cx,cy,R,H);
   o+='</g>';
   if(st.pa&&(g.type==='plate'||TG[t].type==='human')){const a=analyze(0),ph=H*.72;o+=`<rect x="${cx-R}" y="${cy-ph/2}" width="${2*R}" height="${ph}" fill="${a?a.res[1]:'#8a90b8'}" opacity=".45"/><line x1="0" y1="${cy}" x2="${cx-R}" y2="${cy}" stroke="#fff" stroke-width="2"/><circle cx="${cx-R}" cy="${cy}" r="7" fill="none" stroke="#fff" stroke-width="2"/>`+`<text x="14" y="24" font-size="13" fill="#fff">防護分析:${g.name}は入射角スライダーの角度で判定</text>`;hg=null;geo=null;paG={cx,cy,R:ph/2,slab:1,x0:cx-R,w:2*R,ph};s.innerHTML=o;return}
@@ -3131,7 +3147,7 @@ function render0(){applyArm();for(const k in CORE)coreApply(k);alsApply();
   if(r.bane||(TG[t].type==='human'&&cum[t].dose)){const D=cum[t].dose||(r.bane&&!r.bane.crew?r.bane.dose:0),k=baneStage(D),b=BANE_ST[k];Rw.push(['呪い - 放射化',r.bane&&r.bane.crew?`乗員 約${sci(r.bane.dose)} Gy${r.bane.dose>=8?' ⋅ 全滅':''}<small>装甲 ×0.8</small>`:`${b[0]}『${b[1]}』 ⋅ 累計 約${sci(D)} Gy`])}
   if(r.mg){const G=r.mg;Rw.push(['振り方',G.sw?`なぎ払い<small>${st.p.edge?`刃筋 ${st.p.edge} mm × ${fL(G.Lc)} ⋅ `:''}奥への力 ×0.5</small>`:`突き<small>切っ先 ${fL(st.p.D/1000)}</small>`])}
   if(r.veh&&r.veh.E>0){const v=r.veh;Rw.push(['車両全体',`${VEH_T[v.st]||'形をとどめる'}<small>受けたエネルギー ${fE(v.E)} ÷ ${v.M/1000} t = ${fE(v.e)}/kg(砲塔が飛ぶ 2 kJ/kg ⋅ ばらばら 15 kJ/kg ⋅ 溶ける 1.3 MJ/kg ⋅ 蒸発 8 MJ/kg)</small>`])}
-  if(secH&&secH.star)Rw.push(['当たる所',`${starAim()} ⋅ 表面の法線から ${secH.deg.toFixed(0)}° ⋅ 通り道の長さ ${fL(secH.L)}`+(secH.arm?secH.arm.hit?' ⋅ 腕を通る':' ⋅ 腕には当たらない':'')]);else if(secH&&secH.body)Rw.push(['通り道の層',secH.lay.map(l=>`${l[0]} ${+l[1].toPrecision(3)}`).join(' → ')+' mm'],...(ragOn()&&!(cum.human.lost>=TG.human.M)?[ragRow(r)]:[]));else if(secH)Rw.push(['当たる装甲板',`${secH.pl.nm} ${Math.round(secH.pl.t*1000)} mm ⋅ 法線から ${secH.deg.toFixed(0)}°`]);if(r.trap)Rw.push(['ショットトラップ',r.trap.map(trapTx).join(' → ')]);
+  if(secH&&secH.star)Rw.push(['当たる所',`${starAim()} ⋅ 表面の法線から ${secH.deg.toFixed(0)}° ⋅ 通り道の長さ ${fL(secH.L)}`+(secH.arm?secH.arm.hit?' ⋅ 腕を通る':' ⋅ 腕には当たらない':'')]);else if(secH&&secH.body)Rw.push(['通り道の層',secH.lay.map(l=>`${l[0]} ${+(l[1]/(bSC()>1?1e3:1)).toPrecision(3)}`).join(' → ')+(bSC()>1?' m':' mm')],...(ragOn()&&!(cum[st.tg].lost>=TG[st.tg].M)?[ragRow(r)]:[]));else if(secH)Rw.push(['当たる装甲板',`${secH.pl.nm} ${Math.round(secH.pl.t*1000)} mm ⋅ 法線から ${secH.deg.toFixed(0)}°`]);if(r.trap)Rw.push(['ショットトラップ',r.trap.map(trapTx).join(' → ')]);
   if(g.type==='plate'&&!g.mat&&(r.pit||!secH&&cum[t]['pit'+st.part])){const pv=secH?(r.pit||0):cum[t]['pit'+st.part]||0;Rw.push(['同じ場所の損傷',pv>=1e3?'穴あり':`−${Math.round(pv*1000)} mm RHA`])}
   if(TG[t].era){const e=r.era;Rw.push(['爆発反応装甲 - ERA',e?(e.tandem?'無効(タンデム)':`作動 ⋅ 貫通力 ×${e.k}`):cum[t].eraGone?'作動済み(空)':'不作動'])}
   if(r.press){const w=r.press;Rw.push(['押し付け',`${fTm(w.t)} ⋅ ${fL(w.d0)} → ${fL(w.d1)}<small>追加 ${fE(w.Ex)} ⋅ ${w.why}</small>`])}
@@ -3261,7 +3277,7 @@ function loadPreset(i){const L=PRE[st.cat];i=Math.max(0,Math.min(i|0,L.length-1)
   st.p={...(VV?VV[vk][1]:L[i][1])};st.p0=JSON.parse(JSON.stringify(st.p));st.N=1;buildParams();render()}
 $('preset').onchange=e=>st.astrOn?loadAstr(+e.target.value):loadPreset(+e.target.value);
 $('varrow').onclick=e=>{const b=e.target.closest('[data-vi]');if(!b)return;const L=PRE[st.cat],i=st.pi[st.cat];st.vi=st.vi||{};st.vi[L[i][0]]=+b.dataset.vi;loadPreset(i)};
-function setTg(t){st.tg=t;st.part=0;$('b-siril').setAttribute('aria-pressed',t==='siril');$('b-alsira').setAttribute('aria-pressed',t==='alsira');const mo=$('b-more'),other=t!=='siril'&&t!=='alsira';mo.value=other?t:'';mo.classList.toggle('on',other);applyArm();buildOpts();render()}
+function setTg(t){st.tg=t;st.part=0;zoomOpt();$('b-siril').setAttribute('aria-pressed',t==='siril');$('b-alsira').setAttribute('aria-pressed',t==='alsira');const mo=$('b-more'),other=t!=='siril'&&t!=='alsira';mo.value=other?t:'';mo.classList.toggle('on',other);applyArm();buildOpts();render()}
 $('b-siril').onclick=()=>setTg('siril');$('b-alsira').onclick=()=>setTg('alsira');$('b-more').onchange=e=>{if(e.target.value)setTg(e.target.value)};
 // クレーターと穿孔(星の子以外):着弾ごとに断面へ残す
 function addMark(r,t,g,c,brk,p=st.p,wait=0){if(g.type!=='plate'&&g.type!=='human')return;if(g.mat&&g.mat.liq)return;if(!(st.cat==='kin'||st.cat==='melee'||st.cat==='exp'||st.cat==='heat'||st.cat==='anti'))return;
@@ -3372,15 +3388,15 @@ function bleedFx(t,dt,now){const G=bleedG,cc=cum[t];if(!$('fx'))return;
   const on=G&&G.t===t&&TG[t].type==='human'&&!noAnim()&&cc.bl&&cc.bl.length&&sceneVis;if(!on&&!BP.length){if(BF&&BF.live){BF.x.setTransform(1,0,0,1,0,0);BF.x.clearRect(0,0,BF.c.width,BF.c.height);BF.live=false}return}
   if(!BF||!BF.c.isConnected)bfInit();BF.live=true;
   const g=TG[t],dead=cc.hp>=100,co=coOf(g)*Math.max(.05,hemo(g,cc.blood!=null?cc.blood:bvOf(g),cc.circ,false,0,cc.fib).cof),tot=(cc.bl||[]).reduce((a,x)=>a+x[0],0)||1,eff=dead?0:bleedNow(g,cc.bl||[],cc.blood!=null?cc.blood:bvOf(g),cc.circ,cc.arr,cc.fib),beat=.35+1.3*Math.max(0,Math.sin(now/1000*2*Math.PI*1.2))**2,dk=dead&&cc.deadT?Math.exp(-(now-cc.deadT)/2e4):1;
-  const blobs=[];const ph=G?G.ph:0;
+  const blobs=[];const ph=G?G.ph:0,gs=G&&G.sc>1?.25:1; // 巨ケモは体に比べて血がゆっくり落ちる
   if(on)for(const x of cc.bl){const L=x[3];const B3=G.body?L&&L.b3:null;if(!L||L.pend||(G.body?!B3||B3.v!==G.v:L.part!==G.part))continue;const PX=c=>{const g=c.r&&ragOf(),q=c.r?g?g.T(c.r,c.r[2]):c.r:c;return[G.ox+q[0]*G.pxm,G.oy+q[1]*G.pxm]};const q=x[0]*eff/tot,lv=dead?.25*dk*Math.min(1,(x[4]||0)/(bvOf(g)*.02)):cl(Math.log10(q/co*1e3+1)/3,0,1);
     const y0=G.cy+L.jit*ph,tn=Math.tan(L.ang||0);
     if(x[2]==='外'){// 入口と出口(抜けていれば)から。強いほど脈に合わせて噴き出す
       // 粒の数は傷ごとの流量に比例させる(全部の傷を足しても、心拍出量ぶんを超えない)
       const em=(dead?3*dk:.6+75*Math.min(1,q/co))*(lv>.35&&!dead?beat:1)*dt;const outs=B3?[[...PX(B3.i),-1]]:[[G.x0,y0,-1]];if(B3){if(B3.o)outs.push([...PX(B3.o),1])}else if(L.pass)outs.push([G.x0+2*G.R,y0+tn*2*G.R,1]);
-      for(const[ox,oy,dir]of outs){let n=em;while(n>0){if(Math.random()<n){const sp=(dead?4:10+160*lv**1.3)*(.4+Math.random()*.8),a=(Math.random()-.5)*(1.4-.8*lv);BP.push({x:ox,y:oy+(Math.random()-.5)*4,vx:dir*sp*Math.cos(a),vy:sp*Math.sin(a)-(lv>.5?30*lv:0),gr:lv<.15?60:320,life:0,max:.6+Math.random()*(lv<.15?1.6:.9),r:.9+Math.random()*(1+2.6*lv),c:Math.random()<.3?'#7a0a1c':'#b3122e',cl:0})}n-=1}}}
+      for(const[ox,oy,dir]of outs){let n=em;while(n>0){if(Math.random()<n){const sp=(dead?4:10+160*lv**1.3)*(.4+Math.random()*.8),a=(Math.random()-.5)*(1.4-.8*lv);BP.push({x:ox,y:oy+(Math.random()-.5)*4,vx:dir*sp*Math.cos(a)*gs,vy:(sp*Math.sin(a)-(lv>.5?30*lv:0))*gs,gr:(lv<.15?60:320)*gs*gs,life:0,max:.6+Math.random()*(lv<.15?1.6:.9),r:.9+Math.random()*(1+2.6*lv),c:Math.random()<.3?'#7a0a1c':'#b3122e',cl:0})}n-=1}}}
     else{// 内出血:たまった量の球がにじむ。臓器の出血は脈打つ
-      const V=(x[4]||0)/1000,xi=B3?PX(B3.q)[0]:G.x0+2*G.R*Math.min(.9,L.df),yi=B3?PX(B3.q)[1]:y0,rb=Math.min(B3?B3.lim*G.pxm:G.R*.85,ph*.4,Math.max(3,G.pxm*Math.cbrt(3*V/(4*Math.PI))));
+      const V=(x[4]||0)/1000,xi=B3?PX(B3.q)[0]:G.x0+2*G.R*Math.min(.9,L.df),yi=B3?PX(B3.q)[1]:y0,rb=Math.min(B3?B3.lim*G.pxm:G.R*.85,ph*.4,Math.max(3,G.pxm/(G.sc||1)*Math.cbrt(3*V/(4*Math.PI))));
       blobs.push([xi,yi,1.4*rb*(x[2]==='臓'&&!dead?.92+.08*beat:1),.4+.35*Math.min(1,lv*1.5)]);
       let n=(dead?0:.5+40*Math.min(1,q/co))*dt;while(n>0){if(Math.random()<n){const a=Math.random()*6.283,sp=6+30*lv;BP.push({x:xi+Math.cos(a)*rb*.7,y:yi+Math.sin(a)*rb*.7,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,gr:0,life:0,max:.8+Math.random()*1.2,r:.8+Math.random()*(.8+1.5*lv),c:'#8c0f26',cl:1})}n-=1}}}
   for(const p of BP){p.life+=dt;p.vy+=p.gr*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;if(G&&G.body&&!p.cl&&p.y>G.oy)p.life=p.max;if(p.gr>0&&!p.cl){p.vx*=Math.exp(-1.5*dt)}}
@@ -3458,13 +3474,13 @@ $('c-traj').onchange=e=>{st.traj=e.target.checked;render()};
 // 2D断面の操作:図をタップすると、その高さを狙う。ドラッグ・スライダーでも動かせる
 // 狙う点を決める:線の位置(弾の向きと直角)か、図の上の点から。板に当たらなければ動かさない
 const secA=()=>(st.cat==='kin'||st.cat==='melee'?st.ang:0)*Math.PI/180;
-function secAim(P){if(isStarT()){const h=starFind(P);if(!h)return false;st.secP[starKey()]=[h.X,h.Y];render();return true}if(isBody()){const h=bodyFind(P);if(!h)return false;st.secP['human'+(st.secV||'front')]=[Math.round(h.X*1e5)/1e5,Math.round(h.Y*1e5)/1e5];render();return true}const h=M2.aimAt(secOf(),P,secA());if(!h)return false;st.secP[st.tg+(st.secV||'front')]=[Math.round(h.X*1e4)/1e4,Math.round(h.Y*1e4)/1e4];render();return true}
+function secAim(P){if(isStarT()){const h=starFind(P);if(!h)return false;st.secP[starKey()]=[h.X,h.Y];render();return true}if(isBody()){const h=bodyFind(P);if(!h)return false;const g=ragOf();if(g)cum[st.tg].r0={v:g.v,p:g.inv([h.X+h.d[0]*.03,h.Y+h.d[1]*.03])};st.secP['human'+bV()]=bSC()>1?[h.X,h.Y]:[Math.round(h.X*1e5)/1e5,Math.round(h.Y*1e5)/1e5];render();return true}const h=M2.aimAt(secOf(),P,secA());if(!h)return false;st.secP[st.tg+(st.secV||'front')]=[Math.round(h.X*1e4)/1e4,Math.round(h.Y*1e4)/1e4];render();return true}
 // render の中(st.ang は板への角に置き換わっている)から呼ばれる
 function secUi(){const S=secH.sec,[a,b]=M2.aimRange(S,secH.e),q=$('m2-aim'),v=M2.aimPos([secH.X,secH.Y],secH.e);q.min=Math.ceil(a*100);q.max=Math.floor(b*100);q.value=v*100;$('m2-aimv').textContent=`高さ ${Math.round(-secH.Y*100)} cm`;const e=$('m2-pl'),key=st.tg+(st.secV||'front')+S.P.length;if(e.dataset.k!==key){e.dataset.k=key;e.innerHTML=S.P.map(p=>`<option value="${p.id}">${p.nm} ${Math.round(p.t*1000)} mm</option>`).join('')}for(const o of e.options){const p=M2.plateOf(S,o.value),h=[0,-.3,.3,-.45,.45].map(f=>M2.aimAt(S,p.map(0,p.L*f),secH.e)).find(h=>h&&h.pl===p);o.disabled=!h}e.value=secH.pl.id;$('m2-view').value=st.secV||'front'}
 $('m2-aim').oninput=e=>{if(!busy&&!hitPend)secAim(M2.aimFrom(e.target.value/100,secA()))};
 $('m2-view').onchange=e=>{if(busy||hitPend){e.target.value=st.secV||'front';return}st.secV=e.target.value;render()};
 $('m2-pl').onchange=e=>{if(busy||hitPend)return;if(isStarT()){st.part=+e.target.value;const Rp=PARTS[st.tg][st.part][1]/2;if(st.tg==='ansel'&&st.part<2)st.secP[starKey()]=M2.aimFrom(st.part?0:.06,secA());render();return}if(isBody()){const t=secOf().T.find(t=>t[0]===e.target.value);if(t)secAim(t[1]);return}const p=M2.plateOf(secOf(),e.target.value);for(const f of[0,-.3,.3,-.45,.45]){const q=p.map(0,p.L*f),h=M2.aimAt(secOf(),q,secA());if(h&&h.pl===p){secAim(q);return}}};
-$('m2-zoom').onchange=e=>{st.m2zoom=+e.target.value;render()};$('m2-mode').onchange=e=>{st.m2mode=e.target.value;render()};$('m2-re').onclick=()=>{if(m2v&&!busy&&!hitPend){if(!['wave','mises','strain'].includes(st.m2mode||'mat')){st.m2mode='wave';$('m2-mode').value='wave';render()}m2v.replay()}};$('m2-rag').onchange=e=>{if(busy||hitPend){e.target.checked=ragOn();return}const c=cum.human;st.rag=e.target.checked;if(!st.rag){aimBack(c);c.fall=c.rag=c.r0=null}render()};$('m2-lines').onchange=e=>{st.m2lines=e.target.checked;render()};$('c-m2').onchange=e=>{st.m2=e.target.checked;render();buildOpts()};
+$('m2-zoom').onchange=e=>{st.m2zoom=+e.target.value;render()};$('m2-mode').onchange=e=>{st.m2mode=e.target.value;render()};$('m2-re').onclick=()=>{if(m2v&&!busy&&!hitPend){if(!['wave','mises','strain'].includes(st.m2mode||'mat')){st.m2mode='wave';$('m2-mode').value='wave';render()}m2v.replay()}};$('m2-rag').onchange=e=>{if(busy||hitPend){e.target.checked=ragOn();return}const c=cum[st.tg];st.rag=e.target.checked;if(!st.rag){aimBack(c);c.fall=c.rag=c.r0=null}render()};$('m2-lines').onchange=e=>{st.m2lines=e.target.checked;render()};$('c-m2').onchange=e=>{st.m2=e.target.checked;render();buildOpts()};
 {const s=$('scene');let g=null;const vw=()=>m2Cam(last,s.clientWidth,s.clientHeight),okA=()=>secH&&!busy&&!hitPend&&last,at=e=>{const b=s.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]},
   // 縮小図の中を押したら縮小図の座標、それ以外は図の座標
   wp=(x,y,c)=>{const ss=isStarT(),q=ss?starV&&starV.inset:isBody()?bodyV&&bodyV.inset:m2v&&m2v.inset;if(q&&x>=q.X-4&&y>=q.Y-4&&x<=q.X+q.w+4&&y<=q.Y+q.h+4)return{P:[(x-q.X)/q.q+q.x0,(y-q.Y)/q.q+(q.y0??-3.1)],in:1};{const k=c.k*(ss?starSh():1);return{P:[(x-c.ox)/k,(y-c.oy)/k]}}};
