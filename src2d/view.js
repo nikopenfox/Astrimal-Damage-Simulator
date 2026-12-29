@@ -6,12 +6,13 @@ const RAMP=[[293,[40,60,120]],[450,[40,140,170]],[700,[90,190,110]],[1100,[240,2
 const ramp=T=>{let i=0;while(i<RAMP.length-2&&T>RAMP[i+1][0])i++;const[a,p]=RAMP[i],[b,q]=RAMP[i+1],f=cl((T-a)/(b-a),0,1);return`rgb(${p.map((v,j)=>Math.round(v+(q[j]-v)*f)).join(',')})`};
 M.create=function(host){const cv=host.canvas,x=cv.getContext('2d');let F=null,ev=null,base=null,pre=null,W=0,H=0,d=1,raf=0,last=0,S=null,ms=null,sig='',parts=[],info={},pl=null,inset=null;const srcs=new Map();
   const born=new WeakMap(),shapesOf=new WeakMap(),distOf=new WeakMap();
-  const shp=m=>{let s=shapesOf.get(m);if(!s){shapesOf.set(m,s=M.shapes(m));for(const h of s)h.id=++nid}return s};let nid=0,tM=0,late=0;
+  const shp=m=>{let s=shapesOf.get(m);if(!s){shapesOf.set(m,s=M.shapes(m));for(const h of s)h.id=++nid}return s};let nid=0,tM=0,late=0,wid=null,wt=0;M.shapesOf=shp;
   // s:{on,W,H,k(1 m の画素),ox,oy(世界の原点の画素),car,sec,act:{pl,y,ang}(分割して解く板と狙い),hit:{gx,gy,dx,dy},D,marks:[{d2,hot}],clean,gone,lines,mode,traj,label,whole}
   const mine=m=>m.d2.pid===pl.k;
   function sync(s){S=s;if(!s.on){cv.style.display='none';cancelAnimationFrame(raf);raf=0;parts=[];settle();return}
     if(s.clean){F=null;ev=base=pre=null;srcs.clear();parts=[]}else if(s.gone)F=null;
     cv.style.display='';const nd=Math.min(2,devicePixelRatio||1);if(W!==s.W||H!==s.H||d!==nd){W=s.W;H=s.H;d=nd;cv.width=Math.round(W*d);cv.height=Math.round(H*d)}
+    if(!s.wr)wid=null;else if(s.wr.id!==wid){wid=s.wr.id;wt=performance.now()-(host.noAnim()?1e7:0);if(s.wr.st>1)parts=[]}
     s.ppm=s.k;if(s.act.pl!==pl){if(pl)settle();if(pl)parts=[];pl=s.act.pl;base=null}s.T=pl.t;s.aim=s.act.y;s.ang=s.act.ang;const now=performance.now(),hs=[],own=[];
     for(const m of s.marks)if(mine(m))for(const h of shp(m.d2)){hs.push(h);own.push(m)}
     const ah=cl((s.D||.02)/3,.0025,.012),sg=[pl.k,s.aim.toFixed(4),s.ang.toFixed(3),ah.toFixed(4),hs.length,hs.map(h=>h.id).join()].join("|");
@@ -53,8 +54,12 @@ M.create=function(host){const cv=host.canvas,x=cv.getContext('2d');let F=null,ev
   const rgbOf=new Map(),rgb=c=>{let v=rgbOf.get(c);if(!v){v=c[0]==='#'?[1,3,5].map(i=>parseInt(c.substr(i,2),16)):c.match(/[\d.]+/g).slice(0,3).map(Number);rgbOf.set(c,v)}return v};
   function paint(now){let live=false;const s=S,k=s.ppm;x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,W,H);const B=F&&F.ms===ms?F.snap:base;
     const px=1/k,worldT=()=>x.setTransform(d*k,0,0,d*k,d*s.ox,d*s.oy),holes=p=>{const L=[];for(const m of s.marks)if(m.d2.pid===p.k)for(const h of shp(m.d2))if((born.get(h)??-1e9)<=now||m.d2.pid!==pl.k&&!m.d2.fresh)L.push(h);return L};
-    worldT();M.drawTank(x,s.car,s.sec,{px,act:pl,holes,cold:s.cold});
-    if(!s.gone){
+    worldT();
+    // 車両が吹き飛ぶ:板・足まわり・機関を、部品ごとに飛ばす
+    const w=s.wr,wtm=w?Math.max(0,(now-wt)/1000):0,lost=w&&w.st>1,D3=w&&{mid:(s.sec.box[0]+s.sec.box[1])/2,half:(s.sec.box[1]-s.sec.box[0])/2};
+    if(lost){if(wtm<M.WR_T){live=true;M.drawTank(x,s.car,s.sec.full||s.sec,{px,holes,cold:s.cold,steel:M.wreckTint(w,wtm),move:(c,k,a,b)=>M.wreckMove(c,w,k,a,b,wtm)})}M.wreckBlast(x,w,wtm,D3)}
+    else M.drawTank(x,s.car,s.sec,{px,act:pl,holes,cold:s.cold});
+    if(!s.gone&&!lost){
       // 穴は弾の動きに合わせて数段で開く
       const alive=new Uint8Array(ms.nt);let dead=0;for(let e=0;e<ms.nt;e++){const h=ms.hole[e];if(h<0){alive[e]=1;continue}const hb=Math.floor((now-(born.get(ms.holes[h])??-1e9))/45)*45;if(hb<ms.cx[e]/s.T*CUT*1000){alive[e]=1;live=true}else dead++}
       const D=B?B.U:null,dc=D?ms.co.map((a,i)=>a+D[i]):ms.co,Q=screen(dc,D||ms),P=pixels(Q),tm=s.mode==='temp',col=new Float32Array(4*ms.nt);// 要素の色(rgb と、下地に重ねる濃さ)
@@ -90,7 +95,8 @@ M.create=function(host){const cv=host.canvas,x=cv.getContext('2d');let F=null,ev
     if(F&&F.ms===ms&&(s.mode==='wave'||s.mode==='mises')){const l=ev.loads[0],q=Math.min(1,F.q.t/l.tp);if(l.t==='pen'&&q<1){const xx=l.pass?s.T*q:l.dep*(1-(1-q)*(1-q));const u=pl.map(xx,ev.y+Math.tan(ev.ang)*xx);x.fillStyle='#fff';x.beginPath();x.arc(s.ox+u[0]*k,s.oy+u[1]*k,Math.max(3,Math.min(l.a*k*.5,9)),0,6.283);x.fill()}}
     // 狙う点・縮尺・温度の目盛り
     x.font='13px system-ui,sans-serif';x.fillStyle='#fff';x.strokeStyle='#fff';x.lineWidth=1.5;
-    {const h=s.hit;x.beginPath();x.moveTo(h.gx-h.dx*22,h.gy-h.dy*22);x.lineTo(h.gx-h.dx*4,h.gy-h.dy*4);x.stroke();x.beginPath();x.arc(h.gx,h.gy,4,0,6.283);x.stroke()
+    if(w&&w.st===1){worldT();if(wtm<2.6){live=true;x.save();x.globalAlpha=cl((2.6-wtm)/.5,0,1);M.wreckMove(x,w,'tur',w.X,w.Y,wtm);M.drawTank(x,s.car,s.sec.full||s.sec,{px,holes,only:M.TUR});x.restore()}M.wreckBlast(x,{...w,dx:0},wtm,D3);x.setTransform(d,0,0,d,0,0);x.fillStyle='#fff';x.strokeStyle='#fff';x.lineWidth=1.5}
+    if(lost){if(wtm>1.2){x.textAlign='center';x.fillText('車両は失われた(リセットで元に戻る)',W/2,H*.4);x.textAlign='left'}}else{const h=s.hit;x.beginPath();x.moveTo(h.gx-h.dx*22,h.gy-h.dy*22);x.lineTo(h.gx-h.dx*4,h.gy-h.dy*4);x.stroke();x.beginPath();x.arc(h.gx,h.gy,4,0,6.283);x.stroke()
       if(s.trap){const a=s.trap;x.setLineDash([6,5]);x.strokeStyle='#ffd24a';x.beginPath();x.moveTo(h.gx,h.gy);x.lineTo(a[0],a[1]);x.stroke();x.setLineDash([]);x.beginPath();x.arc(a[0],a[1],4,0,6.283);x.stroke();x.strokeStyle='#fff'}
       if(s.gone){x.textAlign='center';x.fillText('この板は失われた(リセットで元に戻る)',cl(h.gx,130,W-130),h.gy-14);x.textAlign='left'}}
     const u=[.005,.01,.02,.05,.1,.2,.5,1,2].find(v=>v*k>=46)||2,bx=14,by=H-16;x.beginPath();x.moveTo(bx,by-4);x.lineTo(bx,by);x.lineTo(bx+u*k,by);x.lineTo(bx+u*k,by-4);x.stroke();x.shadowColor='#000';x.shadowBlur=3;x.fillText(u<.01?'5 mm':u>=1?u+' m':u*100+' cm',bx+u*k+8,by+1);x.fillText(s.label+(s.cold?'(脆い)':'')+(s.lines&&!s.gone?` ⋅ ${info.nt.toLocaleString()}要素`:''),14,24);x.shadowBlur=0;
@@ -99,7 +105,7 @@ M.create=function(host){const cv=host.canvas,x=cv.getContext('2d');let F=null,ev
     if(s.mode==='strain'){const y=40,w=120,g=x.createLinearGradient(14,0,14+w,0);for(let i=0;i<=20;i++)g.addColorStop(i/20,ramp(293*Math.exp(i/20*2.2)));x.fillStyle=g;x.fillRect(14,y,w,8);x.fillStyle='#fff';x.font='12px system-ui,sans-serif';x.fillText('0.2%',14,y+22);x.textAlign='right';x.fillText('50%',14+w,y+22);x.textAlign='left'}
     if(s.mode==='temp'){const y=40,w=120,g=x.createLinearGradient(14,0,14+w,0),a=Math.log(293),b=Math.log(3100);for(let i=0;i<=20;i++)g.addColorStop(i/20,ramp(Math.exp(a+(b-a)*i/20)));x.fillStyle=g;x.fillRect(14,y,w,8);x.fillStyle='#fff';x.font='12px system-ui,sans-serif';x.fillText('293 K',14,y+22);x.textAlign='right';x.fillText('3,100 K',14+w,y+22);x.textAlign='left'}
     // 縮小図:戦車のどこを見ているか(全体を見ているときは出さない)
-    inset=null;if(!s.whole){const b=s.sec.box,ww=b[1]-b[0],hh=3.25,w=Math.min(190,W*.32,150*ww/hh*.75),q=w/ww,h=hh*q,X=W-w-10,Y=H-h-10;inset={X,Y,w,h,q,x0:b[0]};x.save();x.fillStyle='rgba(10,16,30,.72)';x.strokeStyle='rgba(255,255,255,.55)';x.lineWidth=1;x.beginPath();x.roundRect(X-4,Y-4,w+8,h+8,6);x.fill();x.stroke();x.beginPath();x.rect(X,Y,w,h);x.clip();
+    inset=null;if(!s.whole&&!lost){const b=s.sec.box,ww=b[1]-b[0],hh=3.25,w=Math.min(190,W*.32,150*ww/hh*.75),q=w/ww,h=hh*q,X=W-w-10,Y=H-h-10;inset={X,Y,w,h,q,x0:b[0]};x.save();x.fillStyle='rgba(10,16,30,.72)';x.strokeStyle='rgba(255,255,255,.55)';x.lineWidth=1;x.beginPath();x.roundRect(X-4,Y-4,w+8,h+8,6);x.fill();x.stroke();x.beginPath();x.rect(X,Y,w,h);x.clip();
       x.setTransform(d*q,0,0,d*q,d*(X-b[0]*q),d*(Y+3.1*q));M.drawTank(x,s.car,s.sec,{px:.7/q,holes,cold:s.cold});const e=s.hit;x.strokeStyle='#ff3d7f';x.lineWidth=2/q;x.beginPath();x.moveTo(e.X-e.dx*3,e.Y-e.dy*3);x.lineTo(e.X,e.Y);if(s.trap)x.lineTo(s.trap[2],s.trap[3]);x.stroke();x.strokeStyle='#fff';x.lineWidth=1/q;x.strokeRect(-s.ox/k,-s.oy/k,W/k,H/k);x.restore()}
     return live}
   return{get inset(){return inset},sync,kick,replay,get wave(){return F},get shape(){return F?F.snap:base},get info(){return info},get mesh(){return ms},get parts(){return parts}}};
