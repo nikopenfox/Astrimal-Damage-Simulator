@@ -116,7 +116,7 @@ svg text{paint-order:stroke;stroke:#000;stroke-width:4px;font-family:inherit}
 <section aria-label="結果">
   <div style="display:flex;flex-wrap:wrap;gap:0 20px;margin:0 0 6px"><label class="tog" style="margin:0"><input type="checkbox" id="c-pa">防護分析モード</label><label class="tog" style="margin:0"><input type="checkbox" id="c-traj">弾の軌跡</label><label class="tog" id="tipopt" style="margin:0" hidden><input type="checkbox" id="c-tip" checked>カーソルにマテリアルを表示</label><label class="tog" id="m2opt" style="margin:0" hidden><input type="checkbox" id="c-m2" checked>2D断面</label></div>
   <div class="fig"><svg id="scene" role="img" aria-label="標的の断面と攻撃の経路"></svg><canvas id="m2c" aria-hidden="true" style="display:none"></canvas><svg id="fx" aria-hidden="true" style="pointer-events:none"></svg><div id="tip" class="tip" hidden></div></div>
-  <div class="m2ui" id="m2ui" hidden><label>狙う高さ <input type="range" id="m2-aim" min="-48" max="48" step="1" value="0"><span class="num" id="m2-aimv">0 cm</span></label><label>拡大 <select id="m2-zoom"><option value="0">自動</option><option value="1.15">全体</option><option value=".5">50 cm</option><option value=".25">25 cm</option><option value=".1">10 cm</option></select></label><label>色 <select id="m2-mode"><option value="wave">応力波</option><option value="mises">ミーゼス応力</option><option value="mat">素材</option><option value="temp">温度</option></select></label><label class="tog"><input type="checkbox" id="m2-lines" checked>メッシュ</label><button type="button" id="m2-re" class="m2re">応力波をもう一度</button></div>
+  <div class="m2ui" id="m2ui" hidden><label>狙う高さ <input type="range" id="m2-aim" min="-48" max="48" step="1" value="0"><span class="num" id="m2-aimv">0 cm</span></label><label>拡大 <select id="m2-zoom"><option value="0">自動</option><option value="1.15">全体</option><option value=".5">50 cm</option><option value=".25">25 cm</option><option value=".1">10 cm</option></select></label><label>色 <select id="m2-mode"><option value="mat">素材</option><option value="wave">応力波</option><option value="mises">ミーゼス応力</option><option value="strain">塑性ひずみ</option><option value="temp">温度</option></select></label><label class="tog"><input type="checkbox" id="m2-lines" checked>メッシュ</label><button type="button" id="m2-re" class="m2re">応力波をもう一度</button></div>
   <div class="panel" id="pa" hidden style="margin-top:12px;padding:14px 16px">
     <h2 style="font-size:18px;margin-bottom:8px">この弾道の防護</h2>
     <div class="scroll"><table class="pat stack"><thead><tr><th>#</th><th>材質</th><th>見通し厚さ</th><th>密度</th><th>温度</th><th>抵抗</th></tr></thead><tbody id="pa-rows"></tbody></table></div>
@@ -370,49 +370,92 @@ function build(o,k){const T=o.T,H2=o.Hp/2,hs=o.holes,hh=hs.map(h=>Math.min(HMAX,
     const x=(co[2*a]+co[2*b]+co[2*c])/3,y=(co[2*a+1]+co[2*b+1]+co[2*c+1])/3;let q=-1;for(let i=0;i<hs.length;i++)if(M.inside(hs[i],x,y)){q=i;break}tri.push(a,b,c);hole.push(q);cx.push(x);cy.push(y);ar.push(A)}
   return{co,tri:Uint32Array.from(tri),nt:hole.length,nn:n,hole:Int16Array.from(hole),cx:Float64Array.from(cx),cy:Float64Array.from(cy),area:Float64Array.from(ar),T,Hp:o.Hp,holes:hs}}
 })(globalThis.M2=globalThis.M2||{});
-// 標的の応力波:弾性の陽解法FEM(中心差分・3節点三角形・集中質量・平面ひずみ)。塑性と破壊はまだない
+// 標的の応力波:弾塑性の陽解法FEM(中心差分・3節点三角形・集中質量・平面ひずみ)。変形・割れ・裏面の剥離・ちぎれた塊まで
 // 荷重は1Dの結果から作る。穴は最初から開いた形で解き、弾の先端が通る所の壁を順に押していく
 (function(M){'use strict';
-M.STEEL={E:210e9,nu:.3,rho:7850,Y:1e9};
-// ev:{y,ang,loads:[{t:'pen',p,tp,a,dep,pass}|{t:'surf',p,tp,a}|{t:'blast',p,tp,a}],own(メッシュの穴がこの攻撃のものか i=>bool)}
-M.fem=function(ms,ev,mat){mat=mat||M.STEEL;const{E,nu,rho}=mat,la=E*nu/((1+nu)*(1-2*nu)),mu=E/(2*(1+nu)),cp=Math.sqrt((la+2*mu)/rho),cs=Math.sqrt(mu/rho),co=ms.co,T=ms.T,H2=ms.Hp/2,nn=ms.nn;
-  const el=[];for(let e=0;e<ms.nt;e++)if(ms.hole[e]<0)el.push(e);const n=el.length,I=new Int32Array(3*n),B=new Float64Array(6*n),A=new Float64Array(n),h=new Float64Array(n);
-  for(let q=0;q<n;q++){let[a,b,c]=[0,1,2].map(i=>ms.tri[3*el[q]+i]);const D=(co[2*b]-co[2*a])*(co[2*c+1]-co[2*a+1])-(co[2*c]-co[2*a])*(co[2*b+1]-co[2*a+1]);if(D<0)[b,c]=[c,b];const S=Math.abs(D);I[3*q]=a;I[3*q+1]=b;I[3*q+2]=c;A[q]=S/2;
-    const x=[co[2*a],co[2*b],co[2*c]],y=[co[2*a+1],co[2*b+1],co[2*c+1]];let L=0;for(let i=0;i<3;i++){const j=(i+1)%3,k=(i+2)%3;B[6*q+2*i]=(y[j]-y[k])/S;B[6*q+2*i+1]=(x[k]-x[j])/S;L=Math.max(L,Math.hypot(x[j]-x[k],y[j]-y[k]))}h[q]=S/L}
+// 鋼(RHA):ジョンソン・クックの強度と破壊、衝撃の状態方程式(p = K·η/(1−sη)²)。冷えて脆くなった鋼は、小さなひずみ・低い引っ張りで割れる
+M.STEEL={E:210e9,nu:.3,rho:7850,A:780e6,B:780e6,n:.106,C:.004,Tm:1793,cv:477,s:1.49,D1:.05,D2:3.44,D3:-2.12,spall:3e9,kf:1,Rt:5e9,tau:.6e9};
+M.COLD=Object.assign({},M.STEEL,{spall:1.2e9,kf:.12});
+// ev:{y,ang,loads:[{t:'pen',p,tp,a,dep,pass}|{t:'surf',p,tp,a}|{t:'blast',p,tp,a}],own(メッシュの穴がこの攻撃のものか i=>bool),free(検査用:端の吸収と3Dの広がりを切る)}
+// pre:前の攻撃までの形 {U:節点の変位, ep:要素の塑性ひずみ, fail:割れた要素, gone:飛んでいった要素}
+M.fem=function(ms,ev,mat,pre){mat=mat||M.STEEL;const{E,nu,rho}=mat,mu=E/(2*(1+nu)),K=E/(3*(1-2*nu)),cp=Math.sqrt((K+4/3*mu)/rho),cs=Math.sqrt(mu/rho),co=ms.co,T=ms.T,H2=ms.Hp/2,nn=ms.nn;
+  const el=[];for(let e=0;e<ms.nt;e++)if(ms.hole[e]<0&&!(pre&&pre.gone[e]))el.push(e);
+  const X=new Float64Array(2*nn);for(let i=0;i<2*nn;i++)X[i]=co[i]+(pre?pre.U[i]:0);const X0=X.slice();
+  const n=el.length,I=new Int32Array(3*n),A0=new Float64Array(n),h=new Float64Array(n);
+  const geo=q=>{const a=2*I[3*q],b=2*I[3*q+1],c=2*I[3*q+2],S=(X[b]-X[a])*(X[c+1]-X[a+1])-(X[c]-X[a])*(X[b+1]-X[a+1]),L=Math.max(Math.hypot(X[a]-X[b],X[a+1]-X[b+1]),Math.hypot(X[b]-X[c],X[b+1]-X[c+1]),Math.hypot(X[c]-X[a],X[c+1]-X[a+1]));return[S/2,S/L]};
+  for(let q=0;q<n;q++){for(let i=0;i<3;i++)I[3*q+i]=ms.tri[3*el[q]+i];let g=geo(q);if(g[0]<0){const b=I[3*q+1];I[3*q+1]=I[3*q+2];I[3*q+2]=b;g=geo(q)}A0[q]=g[0];h[q]=g[1]}
   // 時間の刻み:クーラン条件。つぶれた小さな要素だけは重くして(全体の1%まで)刻みを保つ
-  let At=0;for(let q=0;q<n;q++)At+=A[q];const hs=Float64Array.from(h).sort(),add=H=>{let m=0;for(let q=0;q<n;q++)if(h[q]<H)m+=A[q]*((H/h[q])**2-1);return m/At};let H=hs[0];for(let i=1;i<=40;i++){const c=hs[Math.min(n-1,Math.floor(n*i/50))];if(add(c)>.01)break;H=Math.max(H,c)}
-  const dt=.5*H/cp,m=new Float64Array(nn);for(let q=0;q<n;q++){const w=rho*A[q]/3*Math.max(1,(H/h[q])**2);m[I[3*q]]+=w;m[I[3*q+1]]+=w;m[I[3*q+2]]+=w}
-  const u=new Float64Array(2*nn),v=new Float64Array(2*nn),f=new Float64Array(2*nn),S=new Float64Array(3*n),lm=la+2*mu;
+  let At=0;for(let q=0;q<n;q++)At+=A0[q];const hs=Float64Array.from(h).sort(),add=H=>{let m=0;for(let q=0;q<n;q++)if(h[q]<H)m+=A0[q]*((H/h[q])**2-1);return m/At};let H=hs[0];for(let i=1;i<=40;i++){const c=hs[Math.min(n-1,Math.floor(n*i/50))];if(add(c)>.01)break;H=Math.max(H,c)}
+  const dt0=.42*H/cp,ks=new Float64Array(n),m=new Float64Array(nn);let dt=dt0;for(let q=0;q<n;q++){ks[q]=Math.max(1,H/h[q]);const w=rho*A0[q]/3*ks[q]**2;m[I[3*q]]+=w;m[I[3*q+1]]+=w;m[I[3*q+2]]+=w}
+  const v=new Float64Array(2*nn),f=new Float64Array(2*nn),S=new Float64Array(4*n),pr=new Float64Array(n),ep=new Float64Array(n),Te=new Float64Array(n).fill(293),Dm=new Float64Array(n),fail=new Uint8Array(n),J0=new Float64Array(nn),Jn=new Float64Array(nn),ar=new Float64Array(n),cnt=new Int32Array(nn);
+  for(let q=0;q<n;q++){if(pre){ep[q]=pre.ep[el[q]];fail[q]=pre.fail[el[q]]?1:0}for(let i=0;i<3;i++){J0[I[3*q+i]]+=A0[q];cnt[I[3*q+i]]++}}
   // 表面の辺。n = 固体の中へ向く向き
   const ed=new Map();for(let q=0;q<n;q++)for(let i=0;i<3;i++){const a=I[3*q+i],b=I[3*q+(i+1)%3],k=a<b?a*nn+b:b*nn+a;if(ed.has(k))ed.delete(k);else ed.set(k,[a,b])}
   const hol=new Map();for(let e=0;e<ms.nt;e++)if(ms.hole[e]>=0)for(let i=0;i<3;i++){const a=ms.tri[3*e+i],b=ms.tri[3*e+(i+1)%3];hol.set(a<b?a*nn+b:b*nn+a,ms.hole[e])}
-  const wall=[],face=[],ends=[];for(const[k,[a,b]]of ed){const x=(co[2*a]+co[2*b])/2,y=(co[2*a+1]+co[2*b+1])/2,dx=co[2*b]-co[2*a],dy=co[2*b+1]-co[2*a+1],L=Math.hypot(dx,dy),o={a,b,x,y,L,nx:-dy/L,ny:dx/L};
-    const hi=hol.get(k);if(hi!=null){if(ev.own(hi))wall.push(o)}else if(x<1e-9)face.push(o);else if(Math.abs(Math.abs(y)-H2)<1e-9)ends.push(o)}
+  const wall=[],face=[],ends=[],open=new Uint8Array(nn);for(const[k,[a,b]]of ed){const x=(co[2*a]+co[2*b])/2,y=(co[2*a+1]+co[2*b+1])/2,dx=co[2*b]-co[2*a],dy=co[2*b+1]-co[2*a+1],L=Math.hypot(dx,dy),o={a,b,x,y,L,nx:-dy/L,ny:dx/L};
+    const hi=hol.get(k);if(hi!=null){if(ms.holes[hi].kind!=='spall')open[a]=open[b]=1;if(ev.own(hi))wall.push(o)}else if(x<1e-9){face.push(o);open[a]=open[b]=1}else if(Math.abs(Math.abs(y)-H2)<1e-9)ends.push(o)}
   // 上下の端:車体の板はその先も続いているとして、波を吸い込む(はね返さない)
-  const cx=new Float64Array(nn),cy=new Float64Array(nn);if(!ev.free)for(const o of ends)for(const i of[o.a,o.b]){cy[i]+=rho*cp*o.L/2;cx[i]+=rho*cs*o.L/2}
+  const cx=new Float64Array(nn),cy=new Float64Array(nn),end=new Uint8Array(nn);for(const o of ends)for(const i of[o.a,o.b]){end[i]=1;if(!ev.free){cy[i]+=rho*cp*o.L/2;cx[i]+=rho*cs*o.L/2}}
+  // 奥行き方向への広がり:2Dの波は r^-½ でしか弱まらない。c/(2r) の減衰を足すと、3Dと同じ r^-1 になる
+  const amx=Math.max(.002,...ev.loads.map(l=>l.a)),spr=new Float64Array(nn);if(!ev.free)for(let i=0;i<nn;i++){const y=co[2*i+1]-ev.y-Math.tan(ev.ang||0)*co[2*i],r=Math.hypot(wall.length?0:co[2*i],y);spr[i]=cp/(2*Math.max(r,amx))*m[i]}
   const dx=Math.cos(ev.ang||0),dy=Math.sin(ev.ang||0),rise=1e-6;
   const act=ev.loads.map(l=>{if(l.t==='pen'){const w=wall.length?wall:face.filter(o=>Math.abs(o.y-ev.y)<Math.max(l.a,.002));return{l,s:w}}
     let s=face.filter(o=>Math.abs(o.y-ev.y)<l.a).concat(wall);if(!s.length)s=face.slice().sort((p,q)=>Math.abs(p.y-ev.y)-Math.abs(q.y-ev.y)).slice(0,1);return{l,s}});
-  let t=0,Jx=0,Jy=0,peak=0;
-  function load(){for(const{l,s}of act){if(!s.length)continue;let P=l.p,fx=0,fy=0,gw=0;
+  let t=0,ns=0,Jx=0,Jy=0,peak=0,nf=0;
+  function load(){for(const{l,s}of act){if(!s.length)continue;let P=l.t==='pen'&&wall.length&&!ev.free?Math.min(l.p,mat.Rt):l.p,fx=0,fy=0,gw=0;
       if(l.t==='blast'){P*=Math.min(1,t/rise)*Math.exp(-2*t/l.tp);if(P<l.p*1e-3)continue}else{if(t>l.tp+rise)continue;P*=Math.min(1,t/rise,Math.max(0,(l.tp+rise-t)/rise))}
       const pen=l.t==='pen',k=Math.min(1,t/l.tp),xf=pen?l.pass?T*k:l.dep*(1-(1-k)*(1-k)):0,w=pen?Math.max(l.a,.002):1;
-      for(const o of s){let g=1;if(pen&&wall.length){const z=xf+.3*w-o.x;g=z<=0?0:z<.6*w?z/(.6*w):Math.exp(-(z-.6*w)/w)}o.g=g;if(!g)continue;const F=P*g*o.L;f[2*o.a]+=F*o.nx/2;f[2*o.a+1]+=F*o.ny/2;f[2*o.b]+=F*o.nx/2;f[2*o.b+1]+=F*o.ny/2;fx+=F*o.nx;fy+=F*o.ny;gw+=g*o.L}
-      // 弾が失った運動量のぶん(圧力×弾の太さ)に足りない力は、壁をこする向きの力として入れる
-      if(pen&&gw>0){const R=P*2*l.a,ax=R*dx-fx,ay=R*dy-fy;for(const o of s)if(o.g){const c=o.g*o.L/gw/2;f[2*o.a]+=ax*c;f[2*o.a+1]+=ay*c;f[2*o.b]+=ax*c;f[2*o.b+1]+=ay*c}fx=R*dx;fy=R*dy}
+      for(const o of s){let g=1;if(pen&&wall.length){const z=xf+.3*w-o.x;g=z<=0?0:z<.6*w?z/(.6*w):Math.exp(-(z-.6*w)/(.35*w))}if(!cnt[o.a]||!cnt[o.b])g=0;o.g=g;if(!g)continue;const F=P*g*o.L;f[2*o.a]+=F*o.nx/2;f[2*o.a+1]+=F*o.ny/2;f[2*o.b]+=F*o.nx/2;f[2*o.b+1]+=F*o.ny/2;fx+=F*o.nx;fy+=F*o.ny;gw+=g*o.L}
+      // 弾が失った運動量のぶん(圧力×弾の太さ)に足りない力は、壁をこする向きの力として入れる(鋼のせん断強度まで)。壁を押す圧力は標的抵抗 Rt(テイト式)まで
+      if(pen&&gw>0){const R=P*2*l.a;let ax=R*dx-fx,ay=R*dy-fy;const c0=Math.min(1,mat.tau*gw/Math.max(Math.hypot(ax,ay),1));ax*=c0;ay*=c0;for(const o of s)if(o.g){const c=o.g*o.L/gw/2;f[2*o.a]+=ax*c;f[2*o.a+1]+=ay*c;f[2*o.b]+=ax*c;f[2*o.b+1]+=ay*c}fx+=ax;fy+=ay}
       Jx+=fx*dt;Jy+=fy*dt}}
-  function step(){f.fill(0);load();
-    for(let q=0;q<n;q++){const a=2*I[3*q],b=2*I[3*q+1],c=2*I[3*q+2],j=6*q,b0=B[j],c0=B[j+1],b1=B[j+2],c1=B[j+3],b2=B[j+4],c2=B[j+5];
-      const ex=b0*u[a]+b1*u[b]+b2*u[c],ey=c0*u[a+1]+c1*u[b+1]+c2*u[c+1],gx=c0*u[a]+c1*u[b]+c2*u[c]+b0*u[a+1]+b1*u[b+1]+b2*u[c+1],dv=b0*v[a]+b1*v[b]+b2*v[c]+c0*v[a+1]+c1*v[b+1]+c2*v[c+1];
-      const vq=.12*rho*cp*h[q]*dv,sx=lm*ex+la*ey,sy=lm*ey+la*ex,sxy=mu*gx,w=A[q],X=(sx+vq)*w,Y=(sy+vq)*w,Z=sxy*w;S[3*q]=sx;S[3*q+1]=sy;S[3*q+2]=sxy;
-      f[a]-=b0*X+c0*Z;f[a+1]-=c0*Y+b0*Z;f[b]-=b1*X+c1*Z;f[b+1]-=c1*Y+b1*Z;f[c]-=b2*X+c2*Z;f[c+1]-=c2*Y+b2*Z}
-    for(let i=0;i<nn;i++)if(m[i]>0){const j=2*i,p=dt/m[i];v[j]=(v[j]+p*f[j])/(1+p*cx[i]);v[j+1]=(v[j+1]+p*f[j+1])/(1+p*cy[i]);u[j]+=dt*v[j];u[j+1]+=dt*v[j+1]}t+=dt}
+  // 1Dが「抜けていない」なら、表から裏まで割れ目をつなげない:節点の印(1 表・穴の側、2 裏)が両方つく要素は割らない
+  const side=new Uint8Array(nn),par=new Int32Array(nn),hide=new Uint8Array(n);for(let i=0;i<nn;i++){par[i]=i;side[i]=(open[i]?1:0)|(co[2*i]>T-1e-9?2:0)}
+  const root=i=>{while(par[i]!==i)i=par[i]=par[par[i]];return i},join=q=>{const a=root(I[3*q]),b=root(I[3*q+1]),c=root(I[3*q+2]),w=side[a]|side[b]|side[c];if(w===3&&!ev.pass)return false;par[b]=a;par[c]=a;side[a]=w;return true};
+  const crack=q=>{if(!join(q)){Dm[q]=0;return false}fail[q]=1;nf++;return true};
+  const ln=Math.log;for(let q=0;q<n;q++)if(fail[q])join(q);
+  function step(){f.fill(0);load();Jn.fill(0);let hm=1e9;
+    for(let q=0;q<n;q++){const j=3*q,a=2*I[j],b=2*I[j+1],c=2*I[j+2],w=.5*((X[b]-X[a])*(X[c+1]-X[a+1])-(X[c]-X[a])*(X[b+1]-X[a+1]));ar[q]=w;Jn[I[j]]+=w;Jn[I[j+1]]+=w;Jn[I[j+2]]+=w}
+    for(let q=0;q<n;q++){if(fail[q]===2)continue;const j=3*q,ia=I[j],ib=I[j+1],ic=I[j+2],a=2*ia,b=2*ib,c=2*ic,w=ar[q];if(w<.2*A0[q]||ep[q]>4){if(!fail[q]&&!join(q))hide[q]=1;fail[q]=2;nf++;cnt[ia]--;cnt[ib]--;cnt[ic]--;continue}
+      const i2=.5/w,b0=(X[b+1]-X[c+1])*i2,c0=(X[c]-X[b])*i2,b1=(X[c+1]-X[a+1])*i2,c1=(X[a]-X[c])*i2,b2=(X[a+1]-X[b+1])*i2,c2=(X[b]-X[a])*i2;
+      const ex=b0*v[a]+b1*v[b]+b2*v[c],ey=c0*v[a+1]+c1*v[b+1]+c2*v[c+1],gu=c0*v[a]+c1*v[b]+c2*v[c],gv=b0*v[a+1]+b1*v[b+1]+b2*v[c+1],dv=ex+ey,om=.5*(gu-gv)*dt,G2=2*mu*dt,k=4*q,hq=h[q]*Math.sqrt(w/A0[q]);
+      // 体積は節点でならした値を使う(3節点要素が塑性で固くなりすぎるのを防ぐ)
+      const Jv=(Jn[ia]/J0[ia]+Jn[ib]/J0[ib]+Jn[ic]/J0[ic])/3,et=1-1/Math.max(1/Jv,.2);let p=et>0?K*Math.min(et,.6)/(1-mat.s*Math.min(et,.6)*.999)**2:K*et;
+      let sx=S[k],sy=S[k+1],sz=S[k+2],sh=S[k+3];const rx=2*sh*om,rs=(sy-sx)*om;sx+=G2*(ex-dv/3)+rx;sy+=G2*(ey-dv/3)-rx;sz-=G2*dv/3;sh+=mu*dt*(gu+gv)+rs;
+      if(fail[q]){sx=sy=sz=sh=0;if(p<0)p=0}else{
+        const se=Math.sqrt(1.5*(sx*sx+sy*sy+sz*sz+2*sh*sh)),Ts=Math.min(1,Math.max(0,(Te[q]-293)/(mat.Tm-293)));if(se>5e8){const e0=ep[q],rate=Math.sqrt(2/3*(ex*ex+ey*ey+.5*(gu+gv)**2))+1,sr=1+mat.C*ln(Math.max(1,rate)),Y=(mat.A+(e0>1e-9?mat.B*Math.pow(e0,mat.n):0))*sr*(1-Ts);
+          if(se>Y){const de=(se-Y)/(3*mu),r=Y/se;sx*=r;sy*=r;sz*=r;sh*=r;ep[q]=e0+de;Te[q]+=.9*Y*de/(rho*mat.cv);const tr=-p/Math.max(Y,1e6);if(tr>-1.5)Dm[q]+=de/(Math.max(.02,mat.D1+mat.D2*Math.exp(mat.D3*Math.min(tr,3)))*(1+.61*Ts)*mat.kf)}}
+        // 引っ張りの最大主応力が剥離の強さを超えたら割れる(スポール・脆い割れ)
+        const s1=(sx+sy)/2+Math.sqrt(((sx-sy)/2)**2+sh*sh)-p;if((s1>mat.spall||Dm[q]>=1)&&crack(q)){sx=sy=sz=sh=0;if(p<0)p=0}}
+      S[k]=sx;S[k+1]=sy;S[k+2]=sz;S[k+3]=sh;pr[q]=p;const vq=dv<0?rho*hq*(.15*cp*dv-2*hq*dv*dv):.06*rho*cp*hq*dv,XX=(sx-p+vq)*w,YY=(sy-p+vq)*w,Z=sh*w;
+      const hc=hq*ks[q];if(hc<hm)hm=hc;
+      f[a]-=b0*XX+c0*Z;f[a+1]-=c0*YY+b0*Z;f[b]-=b1*XX+c1*Z;f[b+1]-=c1*YY+b1*Z;f[c]-=b2*XX+c2*Z;f[c+1]-=c2*YY+b2*Z}
+    for(let i=0;i<nn;i++)if(cnt[i]>0){const j=2*i,p=dt/m[i];v[j]=(v[j]+p*f[j])/(1+p*(cx[i]+spr[i]));v[j+1]=(v[j+1]+p*f[j+1])/(1+p*(cy[i]+spr[i]));X[j]+=dt*v[j];X[j+1]+=dt*v[j+1]}
+    t+=dt;dt=Math.max(.35*dt0,Math.min(dt0,.42*hm/cp));if(++ns%25===0&&nf!==nfSeen)split()}
+  // 割れ目で囲まれて、板から離れた塊を見つける(つながっている部分 = 割れていない要素が辺を共有)
+  let nfSeen=pre?-1:0;const chunks=[],loose=new Int16Array(n).fill(-1);nf=pre?fail.reduce((a,x)=>a+(x?1:0),0):0;const nb=new Int32Array(3*n).fill(-1);{const M2=new Map();for(let q=0;q<n;q++)for(let i=0;i<3;i++){const a=I[3*q+i],b=I[3*q+(i+1)%3],k=a<b?a*nn+b:b*nn+a,o=M2.get(k);if(o==null)M2.set(k,3*q+i);else{nb[3*q+i]=Math.floor(o/3);nb[o]=q}}}
+  function split(){nfSeen=nf;const lab=new Int32Array(n).fill(-1);for(let s=0;s<n;s++){if(lab[s]>=0||fail[s]||loose[s]>=0)continue;const st=[s],L=[];lab[s]=s;let fix=false,op=false,A=0;while(st.length){const q=st.pop();L.push(q);A+=A0[q];for(let i=0;i<3;i++){const k=I[3*q+i];if(end[k])fix=true;if(open[k]&&co[2*k]>1e-9)op=true;const r=nb[3*q+i];if(r>=0&&lab[r]<0&&!fail[r]&&loose[r]<0){lab[r]=s;st.push(r)}}}
+      // 1Dが「抜けていない」なら、穴の底までつながる塊は外さない(2Dだけで貫通させない)
+      if(fix||L.length<3||A<2e-6||!ev.pass&&op)continue;let mx=0,my=0,mm=0,front=0;for(const q of L)for(let i=0;i<3;i++){const k=I[3*q+i];mx+=v[2*k]*A0[q];my+=v[2*k+1]*A0[q];mm+=A0[q];if(co[2*k]<1e-9)front=1}const c={els:L.map(q=>el[q]),q:L,v:[mx/mm,my/mm],A,t,front};chunks.push(c);for(const q of L){loose[q]=chunks.length-1;for(let i=0;i<3;i++)spr[I[3*q+i]]=0}}}
+  // この攻撃の穴の壁:1Dの深さ・太さより広がらないように、壁が外へ動いたぶんは形から引く(縁のめくれ・板のふくらみは残す)
+  const wn=new Map();for(const o of wall)for(const i of[o.a,o.b]){const c=wn.get(i)||[0,0];c[0]+=o.nx*o.L;c[1]+=o.ny*o.L;wn.set(i,c)}const fixL=[];if(wn.size){const W=[...wn].map(([i,c])=>{const L=Math.hypot(c[0],c[1])||1;return[i,c[0]/L,c[1]/L]}),aw=Math.max(.002,Math.min(.03,ev.loads[0].a));for(let i=0;i<nn;i++)if(m[i]>0){let bd=1e9,bj=null;for(const w of W){const d=(co[2*w[0]]-co[2*i])**2+(co[2*w[0]+1]-co[2*i+1])**2;if(d<bd){bd=d;bj=w}}const g=Math.exp(-bd/(aw*aw));if(g>.01)fixL.push([i,bj,g])}}
+  // 前の攻撃からの合計の変位(表示・保存用)
+  function disp(){const U=new Float64Array(2*nn),du=(i,c)=>X[2*i+c]-X0[2*i+c];for(let i=0;i<nn;i++)if(m[i]>0){U[2*i]=X[2*i]-co[2*i];U[2*i+1]=X[2*i+1]-co[2*i+1]}
+    for(const[i,w,g]of fixL){const d=du(w[0],0)*w[1]+du(w[0],1)*w[2];if(d>0){U[2*i]-=d*w[1]*g;U[2*i+1]-=d*w[2]*g}}return U}
   // 要素ごとの値(節点でならす)。sm 平均応力(引っ張りが+)、vm ミーゼス応力
-  const N1=new Float64Array(nn),N2=new Float64Array(nn),Nw=new Float64Array(nn),sm=new Float32Array(ms.nt),vm=new Float32Array(ms.nt);for(let q=0;q<n;q++)for(let i=0;i<3;i++)Nw[I[3*q+i]]+=A[q];
-  function snap(){N1.fill(0);N2.fill(0);for(let q=0;q<n;q++){const x=S[3*q],y=S[3*q+1],s=S[3*q+2],z=nu*(x+y),a=(x+y+z)/3,b=Math.sqrt(.5*((x-y)**2+(y-z)**2+(z-x)**2)+3*s*s);for(let i=0;i<3;i++){const k=I[3*q+i];N1[k]+=a*A[q];N2[k]+=b*A[q]}}
-    peak=0;for(let q=0;q<n;q++){let a=0,b=0;for(let i=0;i<3;i++){const k=I[3*q+i];a+=N1[k]/Nw[k];b+=N2[k]/Nw[k]}sm[el[q]]=a/3;vm[el[q]]=b/3;if(b/3>peak)peak=b/3}return{sm,vm,peak}}
+  const N1=new Float64Array(nn),N2=new Float64Array(nn),sm=new Float32Array(ms.nt),vm=new Float32Array(ms.nt),epE=new Float32Array(ms.nt),fE=new Uint8Array(ms.nt),gone=new Uint8Array(ms.nt);if(pre)gone.set(pre.gone);
+  function snap(){N1.fill(0);N2.fill(0);for(let q=0;q<n;q++){if(fail[q]===2)continue;const k=4*q,b=Math.sqrt(1.5*(S[k]**2+S[k+1]**2+S[k+2]**2+2*S[k+3]**2));for(let i=0;i<3;i++){const j=I[3*q+i];N1[j]-=pr[q]*A0[q];N2[j]+=b*A0[q]}}
+    peak=0;for(let q=0;q<n;q++){let a=0,b=0;for(let i=0;i<3;i++){const k=I[3*q+i];a+=N1[k]/J0[k];b+=N2[k]/J0[k]}const e=el[q];sm[e]=a/3;vm[e]=b/3;epE[e]=ep[q];fE[e]=hide[q]?0:fail[q];if(b/3>peak)peak=b/3}for(const c of chunks)for(const e of c.els)gone[e]=1;return{sm,vm,peak,U:disp(),ep:epE,fail:fE,gone,chunks}}
   const mom=()=>{let a=0,b=0;for(let i=0;i<nn;i++){a+=m[i]*v[2*i];b+=m[i]*v[2*i+1]}return[a,b]};
-  return{step,snap,mom,dt,cp,n,u,v,added:add(H),get t(){return t},get J(){return[Jx,Jy]}}};
+  return{step,snap,mom,dt:dt0,cp,n,v,X,added:add(H),get t(){return t},get nf(){return nf},get J(){return[Jx,Jy]}}};
+// 分割し直したとき、前の形(変位・塑性ひずみ・割れ)を新しいメッシュへ写す
+M.carry=function(b,ms){const o=b.ms,U=new Float64Array(2*ms.nn),ep=new Float32Array(ms.nt),fail=new Uint8Array(ms.nt),gone=new Uint8Array(ms.nt),c=.01,G=new Map(),co=o.co,t=o.tri;
+  // 穴の中の節点の変位は、まわりからならして埋める
+  const V=b.U.slice(),sol=new Uint8Array(o.nn);for(let e=0;e<o.nt;e++)if(o.hole[e]<0)for(let i=0;i<3;i++)sol[t[3*e+i]]=1;for(let k=0;k<25;k++){const s=new Float64Array(2*o.nn),w=new Float64Array(o.nn);for(let e=0;e<o.nt;e++)if(o.hole[e]>=0)for(let i=0;i<3;i++){const p=t[3*e+i],q=t[3*e+(i+1)%3];s[2*p]+=V[2*q];s[2*p+1]+=V[2*q+1];w[p]++;s[2*q]+=V[2*p];s[2*q+1]+=V[2*p+1];w[q]++}for(let i=0;i<o.nn;i++)if(!sol[i]&&w[i]){V[2*i]=s[2*i]/w[i];V[2*i+1]=s[2*i+1]/w[i]}}
+  const key=(i,j)=>i*10007+j;for(let e=0;e<o.nt;e++){const p=[0,1,2].map(i=>2*t[3*e+i]),xs=p.map(i=>co[i]),ys=p.map(i=>co[i+1]);for(let i=Math.floor(Math.min(...xs)/c);i<=Math.floor(Math.max(...xs)/c);i++)for(let j=Math.floor(Math.min(...ys)/c);j<=Math.floor(Math.max(...ys)/c);j++){const k=key(i,j);let L=G.get(k);if(!L)G.set(k,L=[]);L.push(e)}}
+  const at=(x,y)=>{const L=G.get(key(Math.floor(x/c),Math.floor(y/c)));let be=-1,bw=null,bm=-1e9;if(L)for(const e of L){const a=2*t[3*e],b=2*t[3*e+1],d=2*t[3*e+2],D=(co[b]-co[a])*(co[d+1]-co[a+1])-(co[d]-co[a])*(co[b+1]-co[a+1]),u=((x-co[a])*(co[d+1]-co[a+1])-(co[d]-co[a])*(y-co[a+1]))/D,v=((co[b]-co[a])*(y-co[a+1])-(x-co[a])*(co[b+1]-co[a+1]))/D,m=Math.min(u,v,1-u-v);if(m>bm){bm=m;be=e;bw=[1-u-v,u,v];if(m>=-1e-9)break}}return[be,bw]};
+  for(let i=0;i<ms.nn;i++){const[e,w]=at(ms.co[2*i],ms.co[2*i+1]);if(e>=0)for(let k=0;k<3;k++){const q=t[3*e+k];U[2*i]+=w[k]*V[2*q];U[2*i+1]+=w[k]*V[2*q+1]}}
+  for(let e=0;e<ms.nt;e++)if(ms.hole[e]<0){const[q]=at(ms.cx[e],ms.cy[e]);if(q>=0){ep[e]=b.ep[q];fail[e]=b.fail[q];gone[e]=b.gone[q]}}return{ms,U,ep,fail,gone}};
 // 1Dの値から荷重。弾:圧力 = 失った運動量 ÷ (時間 × 断面積)、時間 = 通り道 ÷ 平均の速さ
 M.penLoad=function(o){// {m,v,vout,a,dep(板に垂直な深さ),ang,pass}
   const L=o.dep/Math.max(Math.cos(o.ang),.05),tp=2*L/(o.v+o.vout),p=o.m*(o.v-o.vout)/(tp*Math.PI*o.a*o.a);return{t:'pen',p:Math.min(p,1e11),tp,a:o.a,dep:o.dep,pass:!!o.pass}};
@@ -442,70 +485,82 @@ M.stepParticles=function(L,dt,view){for(let i=L.length-1;i>=0;i--){const p=L[i];
 const cl=(x,a,b)=>Math.min(b,Math.max(a,x)),CUT=.17;
 const RAMP=[[293,[40,60,120]],[450,[40,140,170]],[700,[90,190,110]],[1100,[240,210,70]],[1800,[240,110,40]],[3100,[255,240,225]]];
 const ramp=T=>{let i=0;while(i<RAMP.length-2&&T>RAMP[i+1][0])i++;const[a,p]=RAMP[i],[b,q]=RAMP[i+1],f=cl((T-a)/(b-a),0,1);return`rgb(${p.map((v,j)=>Math.round(v+(q[j]-v)*f)).join(',')})`};
-M.create=function(host){const cv=host.canvas,x=cv.getContext('2d');let F=null,ev=null,wv=null,W=0,H=0,d=1,cam=0,raf=0,last=0,S=null,ms=null,sig='',parts=[],wasOn=false,info={};
+M.create=function(host){const cv=host.canvas,x=cv.getContext('2d');let F=null,ev=null,base=null,pre=null,W=0,H=0,d=1,cam=0,raf=0,last=0,S=null,ms=null,sig='',parts=[],wasOn=false,info={};
   const born=new WeakMap(),shapesOf=new WeakMap(),distOf=new WeakMap();
   const shp=m=>{let s=shapesOf.get(m);if(!s){shapesOf.set(m,s=M.shapes(m));for(const h of s)h.id=++nid}return s};let nid=0,tM=0,late=0;
   // s:{on,W,H,cx,cy,ppm,T,Hp,aim,ang,D,marks:[{d2,hot}],gone,lines,mode,traj,label}
-  function sync(s){S=s;if(!s.on){wasOn=false;cv.style.display='none';cancelAnimationFrame(raf);raf=0;parts=[];F=null;return}
+  function sync(s){S=s;if(!s.on){wasOn=false;cv.style.display='none';cancelAnimationFrame(raf);raf=0;parts=[];settle();return}
+    if(!s.ev&&!s.marks.length){F=null;ev=base=pre=null}else if(s.gone)F=null;
     cv.style.display='';const nd=Math.min(2,devicePixelRatio||1);if(W!==s.W||H!==s.H||d!==nd){W=s.W;H=s.H;d=nd;cv.width=Math.round(W*d);cv.height=Math.round(H*d)}
     if(!wasOn||host.noAnim())cam=s.aim;wasOn=true;const now=performance.now(),hs=[],own=[];
     for(const m of s.marks)for(const h of shp(m.d2)){hs.push(h);own.push(m)}
     const ah=cl((s.D||.02)/3,.0025,.012),sg=[s.aim.toFixed(4),s.ang.toFixed(3),ah.toFixed(4),hs.length,hs.map(h=>h.id).join()].join("|");
-    // 連射のあいだは、分割のし直しを 0.25 秒に1回までにする
-    clearTimeout(late);if(sg!==sig&&ms&&hs.length>ms.holes.length&&ms.holes.length&&now-tM<250&&!host.noAnim()&&!s.gone){late=setTimeout(()=>S===s&&sync(s),260-(now-tM));kick();return}
-    if(sg!==sig){sig=sg;tM=now;const t0=performance.now();ms=M.mesh({k0:ms&&hs.length>8&&hs.length>=ms.holes.length?Math.max(1,ms.k*.9):1,T:s.T,Hp:s.Hp,holes:hs,aim:{y:s.aim,tan:Math.tan(Math.min(s.ang,1.4)),h:ah}});ms.own=own;info={ms:performance.now()-t0,nt:ms.nt,nn:ms.nn}}
+    // 連射のあいだは、分割のし直しは間をあける(0.45 秒に1回まで)
+    clearTimeout(late);if(sg!==sig&&ms&&hs.length>ms.holes.length&&ms.holes.length&&now-tM<(s.busy?450:250)&&!host.noAnim()&&!s.gone){late=setTimeout(()=>S===s&&sync(s),(s.busy?460:260)-(now-tM));kick();return}
+    if(sg!==sig||s.ev&&s.ev!==ev)settle();
+    if(sg!==sig){sig=sg;tM=now;const t0=performance.now();ms=M.mesh({k0:ms&&hs.length>8&&hs.length>=ms.holes.length?Math.max(1,ms.k*.9):1,T:s.T,Hp:s.Hp,holes:hs,aim:{y:s.aim,tan:Math.tan(Math.min(s.ang,1.4)),h:ah}});ms.own=own;if(base)base=M.carry(src,ms);if(pre&&!(s.ev&&s.ev!==ev))pre=preSrc?M.carry(preSrc,ms):null;info={ms:performance.now()-t0,nt:ms.nt,nn:ms.nn}}
     // 新しい攻撃の応力波:分割した板で解き始める
-    if(s.gone||host.noAnim()){F=null;if(s.ev)ev=s.ev}else if(s.ev&&s.ev!==ev){ev=s.ev;start(ev.loads.length>0)}else if(F&&F.ms!==ms){F=null}
+    if(s.gone||host.noAnim()){F=null;if(s.ev)ev=s.ev}else if(s.ev&&s.ev!==ev){ev=s.ev;pre=base;preSrc=src;start(ev.loads.length>0)}
     hs.forEach((h,i)=>{const m=own[i];if(born.has(h))return;const an=!host.noAnim();born.set(h,an&&m.d2.fresh?now:-1e9);if(an&&m.d2.fresh&&!s.gone)parts.push(...M.spawn(ms,i,{ang:m.d2.ang||0,kin:m.d2.kin,T0:m.hot?m.hot.T0:m.d2.T0||293,frac:h.V3>0?m.d2.V/h.V3:1,view:s.H/s.ppm,delay:xx=>xx/s.T*CUT}))});
     for(const m of s.marks)m.d2.fresh=0;
     if(parts.length>1500)parts.splice(0,parts.length-1500);kick()}
   // 波の時計:波が裏ではね返るまでの最初の 45 µs をゆっくり(2.6 秒)、残りを 1.8 秒で見せる。穴が開く絵は弾の動きに合わせて先に終わる
-  function start(go){F=null;if(!go||!ms||!ev||!ev.loads.length)return;const q=M.fem(ms,{y:ev.y,ang:ev.ang,loads:ev.loads,own:i=>ms.own[i]&&ms.own[i].d2.ev===ev.id&&ms.holes[i].kind!=='spall'&&ms.holes[i].kind!=='crack'}),win=M.waveWin(ev),te=4.5e-5;
-    F={q,ms,win,te,r1:te/2.6,r2:(win-te)/1.8,clock:0,fade:1};let p=0;for(const l of ev.loads)p=Math.max(p,l.p);F.ref=cl(p*.2,2e6,1e9);F.snap=q.snap()}
-  function advance(dt){if(F.clock>=F.win){F.fade-=dt/.7;if(F.fade<=0){F=null;return false}return true}
-    const t1=performance.now();F.clock=Math.min(F.win,F.clock+dt*(F.clock<F.te?F.r1:F.r2));let i=0;while(F.q.t<F.clock){F.q.step();if(++i%4===0&&performance.now()-t1>14){F.clock=Math.min(F.clock,F.q.t);break}}F.snap=F.q.snap();return true}
-  function replay(){if(S&&S.on&&!S.gone&&!host.noAnim()&&ev){start(true);kick()}}
+  // 計算を途中で終えるとき(次の弾・狙いの変更):荷重が終わる所まで、40 ms(連射中は 20 ms)を限度に進めてから形を残す
+  let src=null,preSrc=null;
+  function commit(){const q=F.q.snap();src=base={ms:F.ms,U:q.U,ep:q.ep.slice(),fail:q.fail.slice(),gone:q.gone.slice()};if(ms!==F.ms)base=M.carry(src,ms)}
+  function settle(){if(!F)return;const te=Math.min(F.win,Math.max(...ev.loads.map(l=>l.tp))+5e-6),t1=performance.now();let i=0;while(F.q.t<te&&(++i%8||performance.now()-t1<(S&&S.busy?20:40)))F.q.step();F.snap=F.q.snap();fly();commit();F=null}
+  // 板から離れた塊を飛ばす
+  function fly(){const L=F.snap.chunks;for(;F.nc<L.length;F.nc++){const c=L[F.nc],U=F.snap.U,co=F.ms.co,t=F.ms.tri;let x0=0,y0=0;const P=[];for(const e of c.els)for(let i=0;i<3;i++){const k=t[3*e+i],a=co[2*k]+U[2*k],b=co[2*k+1]+U[2*k+1];P.push(a,b);x0+=a;y0+=b}x0/=P.length/2;y0/=P.length/2;for(let i=0;i<P.length;i+=2){P[i]-=x0;P[i+1]-=y0}
+      const sp=Math.hypot(c.v[0],c.v[1]),k=S.H/S.ppm*(.25+.25*Math.log10(1+sp/5))/Math.max(sp,1e-6),out=x0>S.T*.5?1:-1;parts.push({x:x0,y:y0,vx:Math.max(Math.abs(c.v[0])*k,.08*S.H/S.ppm)*out,vy:c.v[1]*k,p:P,r:Math.sqrt(c.A/Math.PI),kind:3,T:293,rot:0,w:(Math.random()-.5)*4,t0:0,life:2.2,age:0})}}
+  function start(go){F=null;if(!go||!ms||!ev||!ev.loads.length)return;const q=M.fem(ms,{y:ev.y,ang:ev.ang,pass:ev.pass,loads:ev.loads,own:i=>ms.own[i]&&ms.own[i].d2.ev===ev.id&&ms.holes[i].kind!=='spall'&&ms.holes[i].kind!=='crack'},ev.cold?M.COLD:M.STEEL,pre),win=M.waveWin(ev),te=4.5e-5;
+    F={q,ms,win,te,r1:te/2.6,r2:(win-te)/1.8,clock:0,fade:1,nc:0};let p=0;for(const l of ev.loads)p=Math.max(p,l.p);F.ref=cl(p*.2,2e6,1e9);F.snap=q.snap()}
+  function advance(dt){if(F.clock>=F.win){F.fade-=dt/.7;if(F.fade<=0){commit();F=null;return false}return true}
+    const t1=performance.now();F.clock=Math.min(F.win,F.clock+dt*(F.clock<F.te?F.r1:F.r2));let i=0;while(F.q.t<F.clock){F.q.step();if(++i%4===0&&performance.now()-t1>14){F.clock=Math.min(F.clock,F.q.t);break}}F.snap=F.q.snap();fly();return true}
+  function replay(){if(S&&S.on&&!S.gone&&!host.noAnim()&&ev){F=null;start(true);kick()}}
   function kick(){if(!raf){last=performance.now();raf=requestAnimationFrame(frame)}}
   function frame(now){raf=0;if(!S||!S.on)return;const dt=Math.min(.05,(now-last)/1000);last=now;let live=false;
     if(Math.abs(cam-S.aim)>2e-4){cam+=(S.aim-cam)*(1-Math.exp(-dt*12));live=true}else cam=S.aim;
     M.stepParticles(parts,dt,S.H/S.ppm);if(parts.length)live=true;if(F&&advance(dt))live=true;if(paint(now))live=true;if(live)raf=requestAnimationFrame(frame)}
   // 面は画素ごとに塗る:画素→要素の表 pix を視点ごとに作り、要素の色を引く(三角形を毎回パスで塗るより20倍ほど速い)。線は別の層に描いて使い回す
-  let pix=null,layer=null;const off=document.createElement('canvas'),lay=document.createElement('canvas');
-  function pixels(X0,Y0){const k=S.ppm*d,x0=Math.floor(X0*d),w=Math.ceil((X0+S.T*S.ppm)*d)-x0,h=cv.height;if(pix&&pix.ms===ms&&pix.k===k&&pix.x0===x0&&pix.Y0===Y0&&pix.w===w&&pix.h===h)return pix;
-    const id=new Int32Array(w*h).fill(-1),co=ms.co,t=ms.tri,ox=X0*d-x0-.5,oy=Y0*d-.5;for(let e=0;e<ms.nt;e++){const p=[0,1,2].map(i=>[co[2*t[3*e+i]]*k+ox,co[2*t[3*e+i]+1]*k+oy]).sort((a,b)=>a[1]-b[1]),[a,b,c]=p;if(c[1]<0||a[1]>h)continue;
-      const at=(p,q,y)=>q[1]-p[1]<1e-9?q[0]:p[0]+(q[0]-p[0])*cl((y-p[1])/(q[1]-p[1]),0,1);for(let y=Math.max(0,Math.ceil(a[1]));y<=Math.min(h-1,Math.floor(c[1]));y++){let l=at(a,c,y),r=y<b[1]?at(a,b,y):at(b,c,y);if(l>r)[l,r]=[r,l];for(let q=Math.max(0,Math.ceil(l-1e-6));q<=Math.min(w-1,Math.floor(r+1e-6));q++)id[y*w+q]=e}}
-    off.width=w;off.height=h;return pix={ms,k,x0,Y0,w,h,id,ox:off.getContext('2d'),im:new ImageData(w,h)}}
+  let pix=null;const off=document.createElement('canvas');
+  function pixels(X0,Y0,dc,ver){const k=S.ppm*d,mg=Math.ceil(.03*k),x0=Math.floor(X0*d)-mg,w=Math.ceil((X0+S.T*S.ppm)*d)+mg-x0,h=cv.height;if(pix&&pix.ms===ms&&pix.k===k&&pix.x0===x0&&pix.Y0===Y0&&pix.w===w&&pix.h===h&&pix.ver===ver)return pix;
+    const id=pix&&pix.w===w&&pix.h===h?pix.id.fill(-1):new Int32Array(w*h).fill(-1),co=dc,t=ms.tri,ox=X0*d-x0-.5,oy=Y0*d-.5;const tri=e=>{const p=[0,1,2].map(i=>[co[2*t[3*e+i]]*k+ox,co[2*t[3*e+i]+1]*k+oy]).sort((a,b)=>a[1]-b[1]),[a,b,c]=p;if(c[1]<0||a[1]>h)return;
+      const at=(p,q,y)=>q[1]-p[1]<1e-9?q[0]:p[0]+(q[0]-p[0])*cl((y-p[1])/(q[1]-p[1]),0,1);for(let y=Math.max(0,Math.ceil(a[1]));y<=Math.min(h-1,Math.floor(c[1]));y++){let l=at(a,c,y),r=y<b[1]?at(a,b,y):at(b,c,y);if(l>r)[l,r]=[r,l];for(let q=Math.max(0,Math.ceil(l-1e-6));q<=Math.min(w-1,Math.floor(r+1e-6));q++)id[y*w+q]=e}};for(let e=0;e<ms.nt;e++)if(ms.hole[e]>=0)tri(e);for(let e=0;e<ms.nt;e++)if(ms.hole[e]<0)tri(e);
+    if(off.width!==w)off.width=w;if(off.height!==h)off.height=h;return pix={ms,k,x0,Y0,w,h,id,ver,ox:off.getContext('2d'),im:pix&&pix.im.width===w&&pix.im.height===h?pix.im:new ImageData(w,h)}}
   const rgbOf=new Map(),rgb=c=>{let v=rgbOf.get(c);if(!v){v=c[0]==='#'?[1,3,5].map(i=>parseInt(c.substr(i,2),16)):c.match(/[\d.]+/g).slice(0,3).map(Number);rgbOf.set(c,v)}return v};
-  function paint(now){let live=false;const s=S,k=s.ppm;x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,W,H);const X0=s.cx-s.T*k/2,Y0=s.cy-cam*k,still=cam===s.aim;
+  function paint(now){let live=false;const s=S,k=s.ppm;x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,W,H);const X0=s.cx-s.T*k/2,Y0=s.cy-cam*k,B=F&&F.ms===ms?F.snap:base;
     const world=(c,yy)=>c.setTransform(d*k,0,0,d*k,d*X0,d*yy),px=1/k;
     if(!s.gone){
       // 穴は弾の動きに合わせて数段で開く
       const alive=new Uint8Array(ms.nt);let dead=0;for(let e=0;e<ms.nt;e++){const h=ms.hole[e];if(h<0){alive[e]=1;continue}const hb=Math.floor((now-(born.get(ms.holes[h])??-1e9))/45)*45;if(hb<ms.cx[e]/s.T*CUT*1000){alive[e]=1;live=true}else dead++}
-      const P=pixels(X0,Y0),tm=s.mode==='temp',col=new Float32Array(4*ms.nt);// 要素の色(rgb と、下地に重ねる濃さ)
+      const D=B?B.U:null,dc=D?ms.co.map((a,i)=>a+D[i]):ms.co,P=pixels(X0,Y0,dc,D),tm=s.mode==='temp',col=new Float32Array(4*ms.nt);// 要素の色(rgb と、下地に重ねる濃さ)
       const put=(e,c,a)=>{const i=4*e,b=col[i+3],o=a+b*(1-a);if(o<=0)return;for(let q=0;q<3;q++)col[i+q]=(c[q]*a+col[i+q]*b*(1-a))/o;col[i+3]=o};
       // 応力波:押し(橙)と引き(水色)。ミーゼスは降伏強度 1 GPa との比
       if(F&&F.ms===ms&&(s.mode==='wave'||s.mode==='mises')){const mi=s.mode==='mises',Q=mi?F.snap.vm:F.snap.sm,R=mi?1e9:F.ref,C=['#ff6a1a','#12b5ff','#8a5cff','#e0218a'].map(rgb);for(let e=0;e<ms.nt;e++)if(ms.hole[e]<0){const r=Math.min(1,Math.abs(Q[e])/R);if(r<.004)continue;put(e,mi?r>=1?C[3]:C[2]:Q[e]<0?C[0]:C[1],F.fade*Math.sqrt(r)*.92)}}
+      if(s.cold&&s.mode!=='temp')for(let e=0;e<ms.nt;e++)if(ms.hole[e]<0)put(e,[190,226,255],.22);// 冷えて(呪われて)脆くなった板
+      if(s.mode==='strain'&&B)for(let e=0;e<ms.nt;e++)if(ms.hole[e]<0&&B.ep[e]>.002)put(e,rgb(ramp(293*Math.exp(cl(Math.log(B.ep[e]/.002)/Math.log(250),0,1)*2.2))),.9);
+      // 割れた要素(割れ目)と、飛んでいった塊のあと
+      if(B)for(let e=0;e<ms.nt;e++)if(ms.hole[e]<0){if(B.gone[e])alive[e]=2;else if(B.fail[e])put(e,[34,28,36],.82)}
       // 温度:1Dの熱(温まった幅・深さ・温度)を、穴の壁からの距離で要素に配る
       const hot=[];ms.own.forEach((m,i)=>{if(!m.hot||ms.holes[i].kind==='spall'||ms.holes[i].kind==='crack')return;const q=host.hot(m.hot,now);if(q.T>(tm?330:750)){hot.push([i,q,m.hot.kind]);live=true}});
       if(hot.length){let dm=distOf.get(ms);if(!dm)distOf.set(ms,dm=[]);const te=new Float32Array(ms.nt).fill(293);
         for(const[i,q,kd]of hot){const h=ms.holes[i];let D=dm[i];if(!D){D=dm[i]=new Float32Array(ms.nt);for(let e=0;e<ms.nt;e++)D[e]=kd==='stop'?Math.max(0,Math.hypot(ms.cx[e]-h.tip[0],ms.cy[e]-h.tip[1])-h.a):M.dist(h,ms.cx[e],ms.cy[e])}
           const la=Math.max(kd==='surf'?q.dep:q.lat,.6*px);for(let e=0;e<ms.nt;e++){const u=D[e]/la;if(u<3){const T=293+(q.T-293)*Math.exp(-u*u);if(T>te[e])te[e]=T}}}
         for(let e=0;e<ms.nt;e++)if(te[e]>(tm?310:750)){const T=293*Math.exp(Math.round(Math.log(te[e]/293)*24)/24);put(e,rgb(tm?ramp(T):host.color(T)),tm?1:cl((T-700)/500,.15,1))}}
-      const{id,im,w,h}=P,D8=im.data,g0=tm?[rgb(ramp(293)),rgb(ramp(293)),rgb(ramp(293))]:['#dfe4ec','#9aa4b2','#667080'].map(rgb),base=new Float32Array(3*w);for(let i=0;i<w;i++){const u=i/w,a=u<.4?u/.4:(u-.4)/.6,p=u<.4?g0[0]:g0[1],q=u<.4?g0[1]:g0[2];for(let c=0;c<3;c++)base[3*i+c]=p[c]+(q[c]-p[c])*a}
-      for(let i=0,y=0;y<h;y++)for(let q=0;q<w;q++,i++){const e=id[i],j=4*i;if(e<0){D8[j+3]=0;continue}if(!alive[e]){// 穴:切り口の向こう側の壁(暗い)。割れ目は向こうが見える
+      const{id,im,w,h}=P,D8=im.data,g0=tm?[rgb(ramp(293)),rgb(ramp(293)),rgb(ramp(293))]:['#dfe4ec','#9aa4b2','#667080'].map(rgb),base=new Float32Array(3*w);for(let i=0;i<w;i++){const u=cl((P.x0+i-X0*d)/(s.T*k*d),0,1),a=u<.4?u/.4:(u-.4)/.6,p=u<.4?g0[0]:g0[1],q=u<.4?g0[1]:g0[2];for(let c=0;c<3;c++)base[3*i+c]=p[c]+(q[c]-p[c])*a}
+      for(let i=0,y=0;y<h;y++)for(let q=0;q<w;q++,i++){const e=id[i],j=4*i;if(e<0){D8[j+3]=0;continue}if(alive[e]!==1){if(alive[e]===2){D8[j+3]=0;continue}// 穴:切り口の向こう側の壁(暗い)。割れ目は向こうが見える
           D8[j]=23;D8[j+1]=22;D8[j+2]=28;D8[j+3]=ms.holes[ms.hole[e]].kind==='crack'?0:255;continue}
         const a=col[4*e+3];D8[j]=base[3*q]+(col[4*e]-base[3*q])*a;D8[j+1]=base[3*q+1]+(col[4*e+1]-base[3*q+1])*a;D8[j+2]=base[3*q+2]+(col[4*e+2]-base[3*q+2])*a;D8[j+3]=255}
+      // メッシュの線(にじませた1画素の線を直接書く)と、外形・穴・割れ目の縁(太線)
+      const co=dc,t=ms.tri,nn=ms.nn,E=new Map(),kd=k*d,ox=X0*d-P.x0-.5,oy=Y0*d-.5,ya=cam-s.cy/k-.03,yb=cam+(H-s.cy)/k+.03;for(let e=0;e<ms.nt;e++)if(alive[e]===1&&ms.cy[e]>ya&&ms.cy[e]<yb)for(let i=0;i<3;i++){const a=t[3*e+i],b=t[3*e+(i+1)%3],q=a<b?a*nn+b:b*nn+a;E.set(q,E.has(q)?-1:a*nn+b)}
+      if(s.lines){const al=.6*cl(.01*kd/8/d,.4,1)*(d>1?1.3:1),dot=(X,Y,a)=>{if(X<0||Y<0||X>=w||Y>=h)return;const j=4*(Y*w+X);if(!D8[j+3])return;D8[j]+=(15-D8[j])*a;D8[j+1]+=(20-D8[j+1])*a;D8[j+2]+=(32-D8[j+2])*a};
+        for(const[q,o]of E){if(o>=0)continue;const a=Math.floor(q/nn),b=q%nn;let xa=co[2*a]*kd+ox,yy=co[2*a+1]*kd+oy,xb=co[2*b]*kd+ox,y2=co[2*b+1]*kd+oy;const st=Math.abs(y2-yy)>Math.abs(xb-xa);if(st){[xa,yy]=[yy,xa];[xb,y2]=[y2,xb]}if(xa>xb){[xa,xb]=[xb,xa];[yy,y2]=[y2,yy]}if(xb-xa<1.3)continue;const g=(y2-yy)/(xb-xa);for(let q=Math.max(0,Math.ceil(xa)),n=Math.min(st?h-1:w-1,Math.floor(xb));q<=n;q++){const u=yy+g*(q-xa),f=Math.floor(u),r=u-f;if(st){dot(f,q,al*(1-r));dot(f+1,q,al*r)}else{dot(q,f,al*(1-r));dot(q,f+1,al*r)}}}}
       P.ox.putImageData(im,0,0);x.setTransform(1,0,0,1,0,0);x.drawImage(off,P.x0,0);
-      // メッシュの線と、外形・穴の縁(片側だけ残っている辺)。視点が動いているあいだは描き直さない
-      if(still){const key=[k,W,H,d,cam,dead,s.lines,X0].join();if(!layer||layer.ms!==ms||layer.key!==key){layer={ms,key};lay.width=cv.width;lay.height=cv.height;const c=lay.getContext('2d'),co=ms.co,t=ms.tri,E=new Map(),nn=ms.nn,ya=cam-s.cy/k,yb=cam+(H-s.cy)/k;world(c,Y0);
-          for(let e=0;e<ms.nt;e++)if(alive[e]&&ms.cy[e]>ya-.02&&ms.cy[e]<yb+.02)for(let i=0;i<3;i++){const a=t[3*e+i],b=t[3*e+(i+1)%3],q=a<b?a*nn+b:b*nn+a,o=E.get(q);if(o)o[2]++;else E.set(q,[a,b,1])}
-          const seg=n=>{c.beginPath();for(const[a,b,m]of E.values())if(m===n){if(n===2&&Math.hypot(co[2*a]-co[2*b],co[2*a+1]-co[2*b+1])*k<1.3)continue;c.moveTo(co[2*a],co[2*a+1]);c.lineTo(co[2*b],co[2*b+1])}c.stroke()};
-          if(s.lines){c.strokeStyle=`rgba(15,20,32,${.6*cl(.01*k/8,.4,1)})`;c.lineWidth=.7*px;seg(2)}c.strokeStyle='#1c212b';c.lineWidth=1.5*px;seg(1)}
-        x.drawImage(lay,0,0)}}
+      world(x,Y0);x.beginPath();for(const o of E.values())if(o>=0){const a=Math.floor(o/nn),b=o%nn;x.moveTo(co[2*a],co[2*a+1]);x.lineTo(co[2*b],co[2*b+1])}x.strokeStyle='#1c212b';x.lineWidth=1.5*px;x.stroke()}
     world(x,Y0);
     // 粒子
     for(const p of parts){if(p.t0>0)continue;const f=1-p.age/p.life;x.globalAlpha=p.kind===2?f*.5:Math.min(1,f*2);const hotc=p.T>750?host.color(p.T):'#c3cad6';x.fillStyle=p.kind===2?'#ffd9a0':hotc;x.beginPath();
-      if(p.kind===0){const c=Math.cos(p.rot),n=Math.sin(p.rot),z=Math.max(1,1.3*px/Math.max(p.r,1e-9));for(let i=0;i<3;i++){const a=p.p[2*i]*z,b=p.p[2*i+1]*z;x[i?'lineTo':'moveTo'](p.x+a*c-b*n,p.y+a*n+b*c)}x.closePath()}else x.arc(p.x,p.y,Math.max(p.r*(p.kind===2?2.2:.9),1.3*px),0,6.283);x.fill()}
+      if(p.kind===3){const c=Math.cos(p.rot),n=Math.sin(p.rot);x.fillStyle='#8d97a6';x.strokeStyle='#1c212b';x.lineWidth=.6*px;for(let i=0;i<p.p.length;i+=6){for(let q=0;q<6;q+=2){const a=p.p[i+q],b=p.p[i+q+1];x[q?'lineTo':'moveTo'](p.x+a*c-b*n,p.y+a*n+b*c)}x.closePath()}x.stroke()}else if(p.kind===0){const c=Math.cos(p.rot),n=Math.sin(p.rot),z=Math.max(1,1.3*px/Math.max(p.r,1e-9));for(let i=0;i<3;i++){const a=p.p[2*i]*z,b=p.p[2*i+1]*z;x[i?'lineTo':'moveTo'](p.x+a*c-b*n,p.y+a*n+b*c)}x.closePath()}else x.arc(p.x,p.y,Math.max(p.r*(p.kind===2?2.2:.9),1.3*px),0,6.283);x.fill()}
     x.globalAlpha=1;x.setTransform(d,0,0,d,0,0);
     if(s.traj&&!s.gone){const g=s.traj;x.strokeStyle='#ff3d7f';x.lineWidth=3;x.lineCap='round';x.beginPath();x.moveTo(g.gx,g.gy);x.lineTo(g.gx+g.dx*g.len,g.gy+g.dy*g.len);x.stroke()}
     // 弾の先端がいまどこを押しているか(波の時計で)
@@ -513,12 +568,13 @@ M.create=function(host){const cv=host.canvas,x=cv.getContext('2d');let F=null,ev
     // 狙う点・縮尺・温度の目盛り
     x.font='13px system-ui,sans-serif';x.fillStyle='#fff';x.strokeStyle='#fff';x.lineWidth=1.5;
     if(!s.gone){x.beginPath();x.moveTo(X0-14,s.cy);x.lineTo(X0-4,s.cy);x.stroke();x.beginPath();x.arc(X0,s.cy,4,0,6.283);x.stroke()}
-    const u=[.005,.01,.02,.05,.1,.2,.5].find(v=>v*k>=46)||.5,bx=14,by=H-16;x.beginPath();x.moveTo(bx,by-4);x.lineTo(bx,by);x.lineTo(bx+u*k,by);x.lineTo(bx+u*k,by-4);x.stroke();x.shadowColor='#000';x.shadowBlur=3;x.fillText(u<.01?'5 mm':u*100+' cm',bx+u*k+8,by+1);x.fillText(s.label+(s.lines&&!s.gone?` ⋅ ${info.nt.toLocaleString()}要素`:''),14,24);x.shadowBlur=0;
+    const u=[.005,.01,.02,.05,.1,.2,.5].find(v=>v*k>=46)||.5,bx=14,by=H-16;x.beginPath();x.moveTo(bx,by-4);x.lineTo(bx,by);x.lineTo(bx+u*k,by);x.lineTo(bx+u*k,by-4);x.stroke();x.shadowColor='#000';x.shadowBlur=3;x.fillText(u<.01?'5 mm':u*100+' cm',bx+u*k+8,by+1);x.fillText(s.label+(s.cold?'(脆い)':'')+(s.lines&&!s.gone?` ⋅ ${info.nt.toLocaleString()}要素`:''),14,24);x.shadowBlur=0;
     if(F&&(s.mode==='wave'||s.mode==='mises')){const us=F.q.t*1e6,R=F.ref,fp=v=>v>=1e9?(v/1e9).toFixed(1)+' GPa':(v/1e6).toFixed(v<1e7?1:0)+' MPa',it=s.mode==='mises'?[['#8a5cff','降伏(1 GPa)未満'],['#e0218a','降伏を超える']]:[['#ff6a1a','押す'],['#12b5ff','引っ張る']];x.font='12px system-ui,sans-serif';x.shadowColor='#000';x.shadowBlur=3;x.fillText(`応力波 ${us.toFixed(us<10?1:0)} µs`,14,46);
       it.forEach(([c,l],i)=>{x.fillStyle=c;x.fillRect(14,57+i*18,12,12);x.fillStyle='#fff';x.fillText(l,32,68+i*18)});x.fillText(s.mode==='mises'?'最大 '+fp(F.snap.peak):'濃い色 '+fp(R)+' 以上',14,106);x.shadowBlur=0}
+    if(s.mode==='strain'){const y=40,w=120,g=x.createLinearGradient(14,0,14+w,0);for(let i=0;i<=20;i++)g.addColorStop(i/20,ramp(293*Math.exp(i/20*2.2)));x.fillStyle=g;x.fillRect(14,y,w,8);x.fillStyle='#fff';x.font='12px system-ui,sans-serif';x.fillText('0.2%',14,y+22);x.textAlign='right';x.fillText('50%',14+w,y+22);x.textAlign='left'}
     if(s.mode==='temp'){const y=40,w=120,g=x.createLinearGradient(14,0,14+w,0),a=Math.log(293),b=Math.log(3100);for(let i=0;i<=20;i++)g.addColorStop(i/20,ramp(Math.exp(a+(b-a)*i/20)));x.fillStyle=g;x.fillRect(14,y,w,8);x.fillStyle='#fff';x.font='12px system-ui,sans-serif';x.fillText('293 K',14,y+22);x.textAlign='right';x.fillText('3,100 K',14+w,y+22);x.textAlign='left'}
     return live}
-  return{sync,kick,replay,get wave(){return F},get info(){return info},get mesh(){return ms},get parts(){return parts}}};
+  return{sync,kick,replay,get wave(){return F},get shape(){return F?F.snap:base},get info(){return info},get mesh(){return ms},get parts(){return parts}}};
 })(globalThis.M2=globalThis.M2||{});
 </script>
 <!-- M2D:END -->
@@ -1794,7 +1850,7 @@ function m2Event(r,c,lm0){const k=st.cat,p=st.p,kin=k==='kin'||k==='melee',lm=c.
       else pen(p.m||.001,v,r,Math.max(sh&&sh.kind==='channel'?sh.a:a,D/2,1e-3))}
     else if(k==='exp'&&!p.nuc)ok(M2.blastLoad(p.Y*1000,p.r));
     else if(k==='anti'&&sh)ok({t:'blast',p:Math.min(1e11,(r.lost||0)/Math.max(st.N,1)*2000/(Math.PI*a*a*2e-5)),tp:2e-5,a})}
-  const id=++m2evId;if(mk)mk.d2.ev=id;c.m2ev={id,y:mk?mk.d2.y:st.aimY||0,ang:L.length&&L[0].t==='pen'?ang:0,loads:L}}
+  const id=++m2evId;if(mk)mk.d2.ev=id;c.m2ev={id,y:mk?mk.d2.y:st.aimY||0,ang:L.length&&L[0].t==='pen'?ang:0,loads:L,pass:!!(mk&&mk.d2.through),cold:!!c.brittle||(c.T2??300)<200}}
 function m2View(){if(!m2v)m2v=M2.create({canvas:$('m2c'),color:bbCol,noAnim,hot:(h,now)=>HOT.includes(h)&&h.S?h.S:h.S=hotState(h,now)});return m2v}
 // 画面に入れる高さ(m):自動は弾の太さ・掘れる深さに合わせる
 function m2Span(r){if(st.m2zoom>0)return st.m2zoom;const D=(st.cat==='kin'||st.cat==='melee')?(st.p.D||10)/1000:.05,rc=Math.cbrt(3*Math.min(r.lost||0,785)/7850/(2*Math.PI));return cl(Math.max(12*D,6*rc,.25),.25,1.15)}
@@ -1876,7 +1932,7 @@ function draw(r){
   if(!m2)o+=`<text x="14" y="${H-14}" font-size="13" fill="#b5b5b5">断面の模式図(大きさは非一様) ⋅ ${g.name}・${part()[0]}</text>`;
   o+=`<text x="${Wd-14}" y="24" text-anchor="end" font-size="13" fill="#b5b5b5">表面 ${g.Ts.toLocaleString()} K</text>`;
   s.innerHTML=o;$('m2-re').disabled=!m2||noAnim()||!(cum[t].m2ev&&cum[t].m2ev.loads.length);
-  if(m2)m2View().sync({on:true,W:Wd,H,cx,cy,ppm:m2k,T:g.thick,Hp:1,aim:st.aimY||0,ang:c==='kin'||c==='melee'?st.ang*Math.PI/180:0,D:(st.p.D||20)/1000,marks:(cum[t].marks||[]).filter(m=>m.d2&&m.part===st.part),gone:remF<=0,lines:st.m2lines!==false,mode:st.m2mode||'wave',ev:cum[t].m2ev||null,traj:st.traj&&geo&&geo.len>0?geo:null,label:'RHA 100 mm'});
+  if(m2)m2View().sync({on:true,W:Wd,H,cx,cy,ppm:m2k,T:g.thick,Hp:1,aim:st.aimY||0,ang:c==='kin'||c==='melee'?st.ang*Math.PI/180:0,D:(st.p.D||20)/1000,marks:(cum[t].marks||[]).filter(m=>m.d2&&m.part===st.part),gone:remF<=0,busy,lines:st.m2lines!==false,mode:st.m2mode||'mat',ev:cum[t].m2ev||null,cold:!!cum[t].brittle||(cum[t].T2??300)<200,traj:st.traj&&geo&&geo.len>0?geo:null,label:'RHA 100 mm'});
 }
 let last,diskG=null,slabG=null,fxg=null,geo=null,hg=null,gid=0,paG=null,bleedG=null,stopShow=false,stopSig='',stopT=-1e9;const STOP_FADE=3;
 // 設定が撃ったときのままなら、止まった所の白い円を出し続ける
@@ -2662,7 +2718,7 @@ function drawMarks(t,g,cx,cy,R,H){const c=cum[t];if(!c.marks||!c.marks.length)re
     if(m.pass&&L>0){const xb=x0+2*R,yb=y0+tn*2*R,sw=Math.max(w*2.2,5),dl=Math.min(sw*.8,2*R*.5);o+=`<path d="M${xb-dl} ${yb-w/2} L${xb} ${yb-sw/2} L${xb} ${yb+sw/2} L${xb-dl} ${yb+w/2} Z" fill="${dark}"/>`}}
   return o+'</g>'}
 function applyHit(r){
-  const t=st.tg,g=TG[t],c=cum[t];let brk=0;try{const fr=fracOf(r,t);if(fr&&fr.A>0){const was=(c[fr.fk]||0)>=fr.Areq;c[fr.fk]=(c[fr.fk]||0)+fr.A;if(!was&&c[fr.fk]>=fr.Areq)brk=1;if(brk)setTimeout(()=>clog(t,'割れて分かれた(破断。割れ目が断面に届いた)'),0)}}catch(e){}const nm0=(c.marks||[]).length,lm0=nm0?c.marks[nm0-1]:null;addMark(r,t,g,c,brk);if(t==='plate')m2Event(r,c,lm0);if(r.activ)c.activ=(c.activ||0)+1;if(r.era)c.eraGone=1;if(g.type==='plate'&&!g.mat&&r.vapI&&!r.thruHole){const k='pit'+st.part,pd=r.pass?1e3:(r.penE??r.penmm??0)/1000,lm=c.marks&&c.marks[c.marks.length-1];c[k]=r.pass?1e3:(c[k]||0)+pd;(c.pits=c.pits||[]).push({y:lm&&lm.d2?lm.d2.y:st.aimY||0,r:lm&&lm.d2?M2.shapes(lm.d2).reduce((a,h)=>Math.max(a,(h.box[3]-h.box[1])/2),.002):.05,d:pd})}if(r.brittle)c.brittle=1;if(r.bane&&r.bane.dose!=null&&!r.bane.crew)c.dose=(c.dose||0)+r.bane.dose;if(TG[t].type==='human'){if(r.blood){const n0=(c.bl||[]).length,T=part()[1],mk=(c.marks||[]).filter(m=>m.part===st.part),lm=mk[mk.length-1],dep=Math.min(T,r.depth||0),ang=(st.cat==='kin'||st.cat==='melee')?(r.ang||0)*Math.PI/180:0;
+  const t=st.tg,g=TG[t],c=cum[t];let brk=0;try{const fr=fracOf(r,t);if(fr&&fr.A>0){const was=(c[fr.fk]||0)>=fr.Areq;c[fr.fk]=(c[fr.fk]||0)+fr.A;if(!was&&c[fr.fk]>=fr.Areq)brk=1;if(brk)setTimeout(()=>clog(t,'割れて分かれた(破断。割れ目が断面に届いた)'),0)}}catch(e){}const nm0=(c.marks||[]).length,lm0=nm0?c.marks[nm0-1]:null;addMark(r,t,g,c,brk);if(t==='plate'){if(st.cat==='cool')c.T2=Math.max(20,(c.T2??300)-.5*(r.KE||0)/(g.M*480));else if(st.cat==='heat')c.T2=300;m2Event(r,c,lm0)}if(r.activ)c.activ=(c.activ||0)+1;if(r.era)c.eraGone=1;if(g.type==='plate'&&!g.mat&&r.vapI&&!r.thruHole){const k='pit'+st.part,pd=r.pass?1e3:(r.penE??r.penmm??0)/1000,lm=c.marks&&c.marks[c.marks.length-1];c[k]=r.pass?1e3:(c[k]||0)+pd;(c.pits=c.pits||[]).push({y:lm&&lm.d2?lm.d2.y:st.aimY||0,r:lm&&lm.d2?M2.shapes(lm.d2).reduce((a,h)=>Math.max(a,(h.box[3]-h.box[1])/2),.002):.05,d:pd})}if(r.brittle)c.brittle=1;if(r.bane&&r.bane.dose!=null&&!r.bane.crew)c.dose=(c.dose||0)+r.bane.dose;if(TG[t].type==='human'){if(r.blood){const n0=(c.bl||[]).length,T=part()[1],mk=(c.marks||[]).filter(m=>m.part===st.part),lm=mk[mk.length-1],dep=Math.min(T,r.depth||0),ang=(st.cat==='kin'||st.cat==='melee')?(r.ang||0)*Math.PI/180:0;
       // 出血の場所:外出血は傷口(入口と、抜けていれば出口)、内出血は当たった所の奥(血腫は浅め、臓器は胴の中ほど)
       const loc=k=>({pend:1,part:st.part,jit:lm?lm.jit:0,ang,pass:!!r.pass&&dep>0,dep,df:k==='臓'?.5:Math.max(.2,Math.min(.6,dep/T+.12))});
       r.blood.bl.forEach((x,i)=>{if(i>=n0&&!x[3])x[3]=loc(x[2])});c.blood=r.blood.b1;c.brain=r.blood.br1;c.bl=r.blood.bl;c.o2=r.blood.o1;c.circ=r.blood.circ1;c.arr=r.blood.arr1;c.ct=r.blood.ct1;c.ko=r.blood.ko1;c.fib=r.blood.fib1;c.fibOn=r.blood.fibOn1;c.fibH=r.blood.fibH1;c.hp=100-r.blood.br1}else{c.hp=Math.min(100,c.hp+(r.hpd||0));c.brain=100-c.hp}}if(r.pain){c.pain=painSum(c.pain||0,r.pain.d);c.painF=Math.min(c.pain,painSum(c.painF||0,.3*r.pain.d))}if(r.integ){c.idef=r.integ.D1;if(c.idef>=100&&!c.fnt){c.fnt=1;c.faint=(c.faint||0)+1}}if(r.als&&!c.sn){c.aT=Math.max(1e3,(c.aT||ALS.T0)+r.als.dT);c.hL=(c.hL||0)+r.als.dH;c.heL=(c.heL||0)+r.als.dHe}if(r.core&&!c.inert){c.cx=(c.cx||0)+r.core.dx;c.cy=(c.cy||0)+r.core.dy;c.cd=(c.cd||0)+(r.core.dz||0)}
@@ -2825,7 +2881,7 @@ $('c-tip').onchange=()=>{if(!$('c-tip').checked)$('tip').hidden=true};
 $('c-traj').onchange=e=>{st.traj=e.target.checked;render()};
 // 2D断面の操作:図をタップすると、その高さを狙う。ドラッグ・スライダーでも動かせる
 function m2Aim(y){st.aimY=cl(Math.round(y*1000)/1000,-.48,.48);$('m2-aim').value=st.aimY*100;const a=Math.round(-st.aimY*1000)/10;$('m2-aimv').textContent=(a>0?'+':'')+a+' cm';render()}
-$('m2-aim').oninput=e=>{if(!busy&&!hitPend)m2Aim(e.target.value/100)};$('m2-zoom').onchange=e=>{st.m2zoom=+e.target.value;render()};$('m2-mode').onchange=e=>{st.m2mode=e.target.value;render()};$('m2-re').onclick=()=>{if(m2v&&!busy&&!hitPend){if(!['wave','mises'].includes(st.m2mode||'wave')){st.m2mode='wave';$('m2-mode').value='wave';render()}m2v.replay()}};$('m2-lines').onchange=e=>{st.m2lines=e.target.checked;render()};$('c-m2').onchange=e=>{st.m2=e.target.checked;render()};
+$('m2-aim').oninput=e=>{if(!busy&&!hitPend)m2Aim(e.target.value/100)};$('m2-zoom').onchange=e=>{st.m2zoom=+e.target.value;render()};$('m2-mode').onchange=e=>{st.m2mode=e.target.value;render()};$('m2-re').onclick=()=>{if(m2v&&!busy&&!hitPend){if(!['wave','mises','strain'].includes(st.m2mode||'mat')){st.m2mode='wave';$('m2-mode').value='wave';render()}m2v.replay()}};$('m2-lines').onchange=e=>{st.m2lines=e.target.checked;render()};$('c-m2').onchange=e=>{st.m2=e.target.checked;render()};
 {const s=$('scene');let g=null;s.addEventListener('pointerdown',e=>{if(!m2on()||busy||hitPend||e.button)return;g={x:e.clientX,y:e.clientY,a:st.aimY||0,mv:false}});
   addEventListener('pointermove',e=>{if(!g||!m2on()||busy||hitPend)return;const dy=e.clientY-g.y;if(Math.abs(dy)>6)g.mv=true;if(g.mv&&slabG)m2Aim(g.a-dy/slabG.ppm)});
   addEventListener('pointerup',e=>{if(!g)return;const q=g;g=null;if(q.mv||!m2on()||busy||hitPend||!slabG)return;const b=s.getBoundingClientRect(),x=e.clientX-b.left;if(x>slabG.x0-40&&x<slabG.x1+40)m2Aim((st.aimY||0)+(e.clientY-b.top-slabG.y)/slabG.ppm)});addEventListener('pointercancel',()=>{g=null})}
