@@ -311,11 +311,11 @@ const MAT={
   glass:{n:'合わせガラス',cat:'nm',rho:2500,ke:.15,ce:.25,Yc:1e9,Yt:5e7,h:'約1,000 K で軟化',d:'自動車のフロントガラス(ガラス2枚+樹脂の膜)。硬いが割れやすい'},
   engine:{n:'エンジン・変速機(鋳鉄・アルミ・すき間)',cat:'mt',rho:1200,ke:.084,ce:.11,Y:2e8,Yest:1,Tm:1450,d:'自動車の前の下側。中は空洞も多いが、厚い鋳物が弾を削る。抜かれた後もエネルギーを吸う'},
   hha:{n:'高硬度装甲鋼(HHA)',cat:'mt',rho:7850,ke:1.2,ce:1,Y:1.5e9,Tm:1800,d:'戦闘機の外板。硬く、小さな弾を砕く'},
-  gcomp:{n:'グラフェン複合材',cat:'nm',rho:1900,ke:.9,ce:.5,Yt:3e10,h:'真空で約3,000 K で分解',d:'軽くて引っ張りに強い。戦闘機の裏打ち'},
+  gcomp:{n:'グラフェン複合材',cat:'nm',rho:1900,ke:.9,ce:.5,fib:1,Yc:2e9,Yt:3e10,h:'真空で約3,000 K で分解',d:'軽くて引っ張りに強い。戦闘機の裏打ち'},
   dm:{n:'ディマジウム(Dm-354・魔法金属)',cat:'mt',rho:40000,ke:5,ce:2.3,Y:5e9,Tm:4000,d:'元素126番。二重魔法数で安定の島にいる青白い銀色の金属。中性子を浴びると不安定の海に落ち、核分裂の連鎖を起こす'},
   cst:{n:'クリスタルスチール',cat:'mt',rho:7870,ke:3.9,ce:1,Y:1.5e10,Tm:1811,d:'ほぼ完全な鉄の結晶。複合装甲の裏板。熱と低温に弱い'},
-  cnt:{n:'CNT織物(スポールライナー)',cat:'nm',rho:1300,ke:.4,ce:.3,Yt:5e10,h:'真空で約3,000 K で分解',d:'カーボンナノチューブの織物。飛び込む破片を受け止める'},
-  aramid:{n:'アラミド(スポールライナー)',cat:'nm',rho:1400,ke:.2,ce:.2,Yt:3e9,h:'約720 K で分解',d:'車内に飛び込む破片を受け止める'},
+  cnt:{n:'CNT織物(スポールライナー)',cat:'nm',rho:1300,ke:.4,ce:.3,fib:1,Yc:1e9,Yt:5e10,h:'真空で約3,000 K で分解',d:'カーボンナノチューブの織物。飛び込む破片を受け止める'},
+  aramid:{n:'アラミド(スポールライナー)',cat:'nm',rho:1400,ke:.2,ce:.2,fib:1,Yc:5e8,Yt:3e9,h:'約720 K で分解',d:'車内に飛び込む破片を受け止める'},
   rc:{n:'鉄筋コンクリート',cat:'nm',rho:2400,ke:.3,ce:.36,Yc:3e7,h:'約1,500 K',d:'要塞の司令室の天井'},
   granite:{n:'花崗岩',cat:'nm',rho:2700,ke:.3,ce:.36,Yc:2e8,Tm:1500,d:'要塞の岩盤、山の本体'},
   soil:{n:'土・風化層',cat:'nm',rho:1800,ke:.06,ce:.07,yText:'ほぼなし',d:'よく入るが、エネルギーを吸う'},
@@ -2490,7 +2490,7 @@ function buildMatdex(){const b=$('mdx-body');if(!b)return;const S=7850,G=TG,fx=x
   // 推定:対KE=√(密度比)×√(強度÷1 GPa)(強度のない流体・恒星物質は重さで換算)、対CE=√(密度比)(流体侵徹)
   const rh=(rho,Y,o)=>o&&o.ke!=null?{ke:o.ke,ce:o.ce}:{ke:Y==null?rho/S:Math.sqrt(rho/S)*Math.sqrt(Math.max(Y,1e5)/1e9),ce:Math.sqrt(rho/S),es:1};
   const fromMat=k=>{const m=MAT[k],sm=m.m||{},Y=m.Yeff??m.Y??m.Yc??sm.Yt??(m.cat==='fl'?null:undefined);
-    const y=m.yText||(m.P!=null?'圧力 約'+fP(m.P)+(sm.liq?'(強度なし)':''):sm.Yt!=null&&sm.Yb!=null?`圧縮 約${fP(sm.Yt)}・引っ張り 約${fP(sm.Yb)}(もろい)`:m.Yc!=null?'圧縮 約'+fP(m.Yc):m.Yt!=null?'引っ張り 約'+fP(m.Yt):m.Y!=null?(m.Y>0?'約'+fP(m.Y)+(m.Yest?'(推定)':''):'—'):(m.Yb?'':'—'));
+    const y=m.yText||(m.P!=null?'圧力 約'+fP(m.P)+(sm.liq?'(強度なし)':''):sm.Yt!=null&&sm.Yb!=null?`圧縮 約${fP(sm.Yt)}・引っ張り 約${fP(sm.Yb)}(もろい)`:m.fib?`引っ張り 約${fP(m.Yt)}・横からの圧縮 約${fP(m.Yc)}`:m.Yc!=null?'圧縮 約'+fP(m.Yc):m.Yt!=null?'引っ張り 約'+fP(m.Yt):m.Y!=null?(m.Y>0?'約'+fP(m.Y)+(m.Yest?'(推定)':''):'—'):(m.Yb?'':'—'));
     const h=m.h||(m.Tm?fK(m.Tm)+' で溶融'+(m.Tv?'・'+fK(m.Tv)+' で蒸発':''):'—');
     return{g:matGrade(k),mt:mtvOf(MTG[k]),G:MTG[k],name:m.n,rho:m.rho,...rh(m.rho,m.cat==='fl'?null:(Y??0),m),y:(m.Yb&&m.Y?`弾 約${fP(m.Y)}・刃 約${fP(m.Yb)}`:y),heat:h,desc:m.d,cat:m.cat}};
   const E=(name,rho,y,heat,desc,gt)=>({gt,mt:-1,name,rho,...rh(rho,null),y,heat,desc,cat:'fl'});
