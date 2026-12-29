@@ -1,4 +1,4 @@
-// node src2d/test.js [mesh|fem|crack]:形とメッシュが1Dの深さ・抜けたかと合うことを確かめる
+// node src2d/test.js [mesh|fem|crack|tank]:形とメッシュが1Dの深さ・抜けたかと合うことを確かめる
 globalThis.Delaunator=require('./vendor/delaunator.min.js');require('./geom.js');require('./mesh.js');const M=globalThis.M2;let bad=0,n=0,mx=0,mn=9e9,wa=90,tm=0;
 const T=.1,Hp=1,ARG=process.argv[2];
 if(!ARG||ARG==='mesh'){for(const D of[.0055,.009,.0127,.03,.088,.155,.46])for(const ang of[0,30,60])for(const dep of[.001,.004,.0124,.03,.08,.097,.1])for(const kd of['kin','crater','surf'])for(const y of[0,.3]){
@@ -29,4 +29,13 @@ if(!ARG||ARG==='crack'){require('./fem.js');
   const a=run(...AP),b=run(...AP,1),c=run(...G,1),d=run(null,()=>M.blastLoad(5,0)),e=run(null,()=>M.blastLoad(1,0),1);
   ok(nf(a)===0,'12.7mm AP・普通の鋼の割れ',nf(a));ok(nf(b)>5&&!thru(b),'12.7mm AP・冷えた鋼の割れ',nf(b));ok(!thru(c),'8.8cm 非貫通・冷えた鋼:裏まで届かない',nf(c));ok(d.q.chunks.some(k=>k.v[0]>30&&!k.front),'接触した爆薬5 kg:裏の剥離 m/s',d.q.chunks.map(k=>Math.round(k.v[0])));ok(!thru(d)&&!thru(e),'爆薬:割れ目は貫かない',[nf(d),nf(e)]);
   let mx=0;for(let i=0;i<a.s.nt;i++)if(a.s.hole[i]===0)for(let k=0;k<3;k++){const v=a.s.tri[3*i+k];mx=Math.max(mx,a.s.co[2*v]+a.q.U[2*v])}ok(Math.abs(mx-.0295)<.0012,'変形したあとの穴の深さ mm',mx*1e3)}
+if(!ARG||ARG==='tank'){require('./fem.js');require('./tank.js');const d=180/Math.PI;let nr=0,nf=0,um=0;
+  for(const t in M.TANK)for(const v of['front','side']){const s=M.TANK[t][v];for(const p of s.P){
+    // 面の外から法線に沿って撃てば、同じ場所に当たる
+    for(const f of[-.4,0,.3]){const y=f*p.L,q=p.map(0,y),o=p.at(y),h=M.ray({P:[p]},[q[0]-o.ex*.2,q[1]-o.ey*.2],[o.ex,o.ey]);nr++;if(!h||Math.abs(h.y-y)>1e-6){bad++;console.log('NG 光線',t,p.k,f)}}
+    // 斜めの貫通で、変形の計算が発散しない
+    for(const a of[.83,-.83]){const y=.33*p.L,D=.088,hs=M.shapes({T:p.t,y,ang:a,kin:1,D,dep:p.t,V:.0073*p.t,through:true}),ms=M.mesh({T:p.t,Hp:p.L,holes:hs,aim:{y,tan:Math.tan(a),h:.012}}),ev={y,ang:a,pass:true,loads:[M.penLoad({m:10,v:770,vout:385,a:hs[0].a,dep:p.t,ang:a,pass:true})],own:()=>true},F=M.fem(ms,ev);while(F.t<M.waveWin(ev))F.step();const U=F.snap().U;let u=0;for(let i=0;i<U.length;i++)if(!(Math.abs(U[i])<=u))u=Math.abs(U[i]);nf++;um=Math.max(um,u);if(!(u<.12)){bad++;console.log('NG 発散',t,p.k,a,u)}}}}
+  // ショットトラップ:水平の弾が、パンターの防盾の下半分で跳ねると車体上面へ、ティーガーIの傾いた板で跳ねると車体前面へ
+  const tr=(t,P)=>{const s=M.TANK[t].front,h=M.aimAt(s,P,0),b=M.bounce(s,h).hit;return[h.pl.id,Math.round(h.ang*d),b&&b.pl.id,b&&Math.round(b.ang*d)]},A=tr('panther',[1.6,-1.93]),B=tr('plate',[.4,-1.19]);for(const[x,y]of[[A,'tm,rf'],[B,'gl,hf']]){const o=[x[0],x[2]].join()===y;if(!o)bad++;console.log(o?'OK':'NG','ショットトラップ',x.join(' '))}
+  console.log('戦車の断面:光線',nr,'通り、斜めの貫通',nf,'通り、最大の変位 mm',(um*1e3).toFixed(1))}
 console.log(n+'通り NG',bad,'要素',mn,'〜',mx,'最小角',wa.toFixed(1),'最長',Math.round(tm)+'ms');process.exit(bad?1:0);

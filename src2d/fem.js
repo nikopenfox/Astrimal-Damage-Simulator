@@ -32,16 +32,17 @@ M.fem=function(ms,ev,mat,pre){mat=mat||M.STEEL;const{E,nu,rho}=mat,mu=E/(2*(1+nu
   let t=0,ns=0,Jx=0,Jy=0,peak=0,nf=0;
   function load(){for(const{l,s}of act){if(!s.length)continue;let P=l.t==='pen'&&wall.length&&!ev.free?Math.min(l.p,mat.Rt):l.p,fx=0,fy=0,gw=0;
       if(l.t==='blast'){P*=Math.min(1,t/rise)*Math.exp(-2*t/l.tp);if(P<l.p*1e-3)continue}else{if(t>l.tp+rise)continue;P*=Math.min(1,t/rise,Math.max(0,(l.tp+rise-t)/rise))}
-      const pen=l.t==='pen',k=Math.min(1,t/l.tp),xf=pen?l.pass?T*k:l.dep*(1-(1-k)*(1-k)):0,w=pen?Math.max(l.a,.002):1;
-      for(const o of s){let g=1;if(pen&&wall.length){const z=xf+.3*w-o.x;g=z<=0?0:z<.6*w?z/(.6*w):Math.exp(-(z-.6*w)/(.35*w))}if(!cnt[o.a]||!cnt[o.b])g=0;o.g=g;if(!g)continue;const F=P*g*o.L;f[2*o.a]+=F*o.nx/2;f[2*o.a+1]+=F*o.ny/2;f[2*o.b]+=F*o.nx/2;f[2*o.b+1]+=F*o.ny/2;fx+=F*o.nx;fy+=F*o.ny;gw+=g*o.L}
+      const pen=l.t==='pen',U=pen?Math.max(60,.6*(l.pass?T:l.dep)/l.tp):1,k=Math.min(1,t/l.tp),xf=pen?l.pass?T*k:l.dep*(1-(1-k)*(1-k)):0,w=pen?Math.max(l.a,.002):1;
+      for(const o of s){let g=1;if(pen&&wall.length){const z=xf+.3*w-o.x;g=z<=0?0:z<.6*w?z/(.6*w):Math.exp(-(z-.6*w)/(.35*w))}if(!cnt[o.a]||!cnt[o.b])g=0;else if(pen&&g&&!ev.free)g*=Math.min(1,Math.max(0,1-((v[2*o.a]+v[2*o.b])*o.nx+(v[2*o.a+1]+v[2*o.b+1])*o.ny)/2/U));o.g=g;if(!g)continue;const F=P*g*o.L;f[2*o.a]+=F*o.nx/2;f[2*o.a+1]+=F*o.ny/2;f[2*o.b]+=F*o.nx/2;f[2*o.b+1]+=F*o.ny/2;fx+=F*o.nx;fy+=F*o.ny;gw+=g*o.L}
+      // 壁は弾の進む速さより速くは押せない(U)。鋭い縁だけが際限なく加速するのを防ぐ
       // 弾が失った運動量のぶん(圧力×弾の太さ)に足りない力は、壁をこする向きの力として入れる(鋼のせん断強度まで)。壁を押す圧力は標的抵抗 Rt(テイト式)まで
-      if(pen&&gw>0){const R=P*2*l.a;let ax=R*dx-fx,ay=R*dy-fy;const c0=Math.min(1,mat.tau*gw/Math.max(Math.hypot(ax,ay),1));ax*=c0;ay*=c0;for(const o of s)if(o.g){const c=o.g*o.L/gw/2;f[2*o.a]+=ax*c;f[2*o.a+1]+=ay*c;f[2*o.b]+=ax*c;f[2*o.b+1]+=ay*c}fx+=ax;fy+=ay}
+      if(pen&&gw>0){const R=P*2*l.a;let ax=R*dx-fx,ay=R*dy-fy;const c0=Math.min(1,mat.tau*gw/Math.max(Math.hypot(ax,ay),1));ax*=c0;ay*=c0;for(const o of s)if(o.g){const c=o.g*o.L/gw/2*(ev.free?1:Math.min(1,Math.max(0,1-((v[2*o.a]+v[2*o.b])*dx+(v[2*o.a+1]+v[2*o.b+1])*dy)/2/U)));f[2*o.a]+=ax*c;f[2*o.a+1]+=ay*c;f[2*o.b]+=ax*c;f[2*o.b+1]+=ay*c}fx+=ax;fy+=ay}
       Jx+=fx*dt;Jy+=fy*dt}}
   // 1Dが「抜けていない」なら、表から裏まで割れ目をつなげない:節点の印(1 表・穴の側、2 裏)が両方つく要素は割らない
   const side=new Uint8Array(nn),par=new Int32Array(nn),hide=new Uint8Array(n);for(let i=0;i<nn;i++){par[i]=i;side[i]=(open[i]?1:0)|(co[2*i]>T-1e-9?2:0)}
   const root=i=>{while(par[i]!==i)i=par[i]=par[par[i]];return i},join=q=>{const a=root(I[3*q]),b=root(I[3*q+1]),c=root(I[3*q+2]),w=side[a]|side[b]|side[c];if(w===3&&!ev.pass)return false;par[b]=a;par[c]=a;side[a]=w;return true};
   const crack=q=>{if(!join(q)){Dm[q]=0;return false}fail[q]=1;nf++;return true};
-  const ln=Math.log;for(let q=0;q<n;q++)if(fail[q])join(q);
+  const ln=Math.log,VM2=1500**2;for(let q=0;q<n;q++)if(fail[q])join(q);
   function step(){f.fill(0);load();Jn.fill(0);let hm=1e9;
     for(let q=0;q<n;q++){const j=3*q,a=2*I[j],b=2*I[j+1],c=2*I[j+2],w=.5*((X[b]-X[a])*(X[c+1]-X[a+1])-(X[c]-X[a])*(X[b+1]-X[a+1]));ar[q]=w;Jn[I[j]]+=w;Jn[I[j+1]]+=w;Jn[I[j+2]]+=w}
     for(let q=0;q<n;q++){if(fail[q]===2)continue;const j=3*q,ia=I[j],ib=I[j+1],ic=I[j+2],a=2*ia,b=2*ib,c=2*ic,w=ar[q];if(w<.2*A0[q]||ep[q]>4){if(!fail[q]&&!join(q))hide[q]=1;fail[q]=2;nf++;cnt[ia]--;cnt[ib]--;cnt[ic]--;continue}
@@ -58,7 +59,7 @@ M.fem=function(ms,ev,mat,pre){mat=mat||M.STEEL;const{E,nu,rho}=mat,mu=E/(2*(1+nu
       S[k]=sx;S[k+1]=sy;S[k+2]=sz;S[k+3]=sh;pr[q]=p;const vq=dv<0?rho*hq*(.15*cp*dv-2*hq*dv*dv):.06*rho*cp*hq*dv,XX=(sx-p+vq)*w,YY=(sy-p+vq)*w,Z=sh*w;
       const hc=hq*ks[q];if(hc<hm)hm=hc;
       f[a]-=b0*XX+c0*Z;f[a+1]-=c0*YY+b0*Z;f[b]-=b1*XX+c1*Z;f[b+1]-=c1*YY+b1*Z;f[c]-=b2*XX+c2*Z;f[c+1]-=c2*YY+b2*Z}
-    for(let i=0;i<nn;i++)if(cnt[i]>0){const j=2*i,p=dt/m[i];v[j]=(v[j]+p*f[j])/(1+p*(cx[i]+spr[i]));v[j+1]=(v[j+1]+p*f[j+1])/(1+p*(cy[i]+spr[i]));X[j]+=dt*v[j];X[j+1]+=dt*v[j+1]}
+    for(let i=0;i<nn;i++)if(cnt[i]>0){const j=2*i,p=dt/m[i];v[j]=(v[j]+p*f[j])/(1+p*(cx[i]+spr[i]));v[j+1]=(v[j+1]+p*f[j+1])/(1+p*(cy[i]+spr[i]));if(!ev.free){const q=v[j]*v[j]+v[j+1]*v[j+1];if(q>VM2){const c=Math.sqrt(VM2/q);v[j]*=c;v[j+1]*=c}}X[j]+=dt*v[j];X[j+1]+=dt*v[j+1]}
     t+=dt;dt=Math.max(.35*dt0,Math.min(dt0,.42*hm/cp));if(++ns%25===0&&nf!==nfSeen)split()}
   // 割れ目で囲まれて、板から離れた塊を見つける(つながっている部分 = 割れていない要素が辺を共有)
   let nfSeen=pre?-1:0;const chunks=[],loose=new Int16Array(n).fill(-1);nf=pre?fail.reduce((a,x)=>a+(x?1:0),0):0;const nb=new Int32Array(3*n).fill(-1);{const M2=new Map();for(let q=0;q<n;q++)for(let i=0;i<3;i++){const a=I[3*q+i],b=I[3*q+(i+1)%3],k=a<b?a*nn+b:b*nn+a,o=M2.get(k);if(o==null)M2.set(k,3*q+i);else{nb[3*q+i]=Math.floor(o/3);nb[o]=q}}}

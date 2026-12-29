@@ -15,8 +15,8 @@ M.shapes=function(m){const T=m.T,out=[],V=m.V||0,sin=Math.sin(m.ang||0),cos=Math
     }else{
       // くぼみ・クレーター:半楕円。深さは1Dの深さ、広さは失った体積から((2/3)πb²·深さ)。小さなへこみは弾の先端(球)が当たった広さ
       const c=rD>0?rD*Math.sqrt(1-(1-Math.min(1,dep/rD))**2):0,b=Math.max(c,Math.sqrt(3*V/(2*Math.PI*dep)),2e-4)/(m.kin?Math.min(3,1/Math.sqrt(cos)):1)*(m.kin?Math.min(3,1/cos):1),p=[[-.02*b-1e-4,m.y-b]];
-      for(let i=0;i<=40;i++){const f=-Math.PI/2+Math.PI*i/40;p.push([dep*Math.cos(f),m.y+b*Math.sin(f)+.5*Math.min(tan,2)*dep*Math.cos(f)])}
-      p.push([-.02*b-1e-4,m.y+b]);out.push({p,a:Math.min(b,Math.max(dep*3,1e-3)),dep,kind:'crater',tip:[dep*.6,m.y+.3*Math.min(tan,2)*dep],through:false,V3:2/3*Math.PI*b*b*dep})}}
+      for(let i=0;i<=40;i++){const f=-Math.PI/2+Math.PI*i/40;p.push([dep*Math.cos(f),m.y+b*Math.sin(f)+.5*cl(tan,-2,2)*dep*Math.cos(f)])}
+      p.push([-.02*b-1e-4,m.y+b]);out.push({p,a:Math.min(b,Math.max(dep*3,1e-3)),dep,kind:'crater',tip:[dep*.6,m.y+.3*cl(tan,-2,2)*dep],through:false,V3:2/3*Math.PI*b*b*dep})}}
   // 裏面の剥離(1Dの Esp から。表の穴とはつながらない深さまで)
   if(m.sp>0&&!m.through&&T-dep>1e-3){const h=Math.min(.55*m.sp,.8*(T-dep)),yb=m.y+tan*T,p=[[T+.02*m.sp+1e-4,yb-m.sp]];for(let i=0;i<=30;i++){const f=-Math.PI/2+Math.PI*i/30;p.push([T-h*Math.cos(f),yb+m.sp*Math.sin(f)])}p.push([T+.02*m.sp+1e-4,yb+m.sp]);out.push({p,a:h,dep:h,kind:'spall',tip:[T-h*.6,yb],through:false,V3:2/3*Math.PI*m.sp*m.sp*h})}
   // 破断:割れ目が断面に届いた(板が上下に分かれる)

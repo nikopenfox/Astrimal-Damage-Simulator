@@ -3,10 +3,10 @@
 const HMAX=.01,GROW=.28,MAXTRI=7000;
 M.mesh=function(o){// o:{T,Hp,holes:[shape],aim:{y,tan,h}}
   let k=o.k0||1,m;for(let i=0;i<8;i++){m=build(o,k);m.k=k;if(m.nt<=MAXTRI)break;k*=Math.max(1.15,Math.sqrt(m.nt/MAXTRI))}return m};
-function build(o,k){const T=o.T,H2=o.Hp/2,hs=o.holes,hh=hs.map(h=>Math.min(HMAX,Math.max(3e-4,h.kind==='crack'?.0035:h.a/3.2)*k)),am=o.aim,
+function build(o,k){const T=o.T,H2=o.Hp/2,thin=T/3.5,hs=o.holes,hh=hs.map(h=>Math.min(HMAX,Math.max(3e-4,h.kind==='crack'?.0035:h.a/3.2)*k)),am=o.aim,
   // 穴の底と裏面のあいだが薄いところは、その厚さに合わせて細かくする
   tips=hs.filter(h=>!h.through&&h.kind!=='spall'&&T-h.dep<.045).map(h=>[h.box[2],h.p.reduce((a,q)=>q[0]>a[0]?q:a)[1],Math.max(8e-4,(T-h.dep)*.55)*k]);
-  const size=(x,y)=>{let h=HMAX;if(am){const d=Math.abs(y-am.y-am.tan*x);h=Math.min(h,am.h*k+GROW*d)}
+  const size=(x,y)=>{let h=thin<HMAX?Math.min(HMAX,Math.max(thin,.003)*k+.04*Math.abs(y-(am?am.y:0))):HMAX;if(am){const d=Math.abs(y-am.y-am.tan*x);h=Math.min(h,am.h*k+GROW*d)}
     for(let i=0;i<hs.length;i++){let v=hh[i]+GROW*M.boxDist(hs[i],x,y);if(v<h){v=hh[i]+GROW*M.dist(hs[i],x,y);if(v<h)h=v}}for(const t of tips)h=Math.min(h,t[2]+GROW*Math.hypot(x-t[0],y-t[1]));return h};
   const X=[],Y=[],fix=[],cs=HMAX/2,G=new Map(),key=(i,j)=>i*100003+j;
   // 近すぎる節点は置かない(f:許す間隔。細かさ h の何倍か)
