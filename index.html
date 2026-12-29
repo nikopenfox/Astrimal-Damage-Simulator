@@ -605,11 +605,11 @@ function starLays(g){if(!ovr&&/四肢/.test((part()||[''])[0])){const Pn=d=>g.li
   if(g.Pc){const k=.6*1.67e-27/KB,Tn=d=>g.Ts+(g.Tc-g.Ts)*Math.min(1,d/g.R)**2,Pn=d=>g.Pc*Math.pow(Math.min(1,d/g.R),g.n),rc=(g.anti?1.5e5:1.1e5)*(g.rhoC||1);
     return{n:4,at:d=>{const u=d/g.R;return u<.04?0:u<.4?1:u<.89?2:3},P:Pn,rho:d=>d>=.89*g.R?rc:Pn(d)*k/Tn(d),T:Tn,mls:()=>g.mls,dq:q=>q>=g.Pc?Infinity:g.R*Math.pow(q/g.Pc,1/g.n)}}
   const rc=1e8*(g.rhoC||1),mc=2.5*g.Pcore/1e8;return{n:2,core:1,at:(d,z)=>z?1:0,P:(d,z)=>z?g.Pcore:g.Penv,rho:(d,z)=>z?rc:g.rho,T:d=>g.Ts+(g.Tc-g.Ts)*Math.min(1,d/g.Rb)**2,mls:i=>i?mc:g.mls,dq:null}}
-// 戻り値:steps 層ごと、dep 深さ(m、面に垂直)、by 止まった理由(gate/depth/heat)、Edep 体に入った割合、dmg・lost 弾の運動エネルギー1 Jあたり
+// Ec・Ei = 中心から半径25%以内(コア)・25〜60%(内層)に入った割合。戻り値:steps 層ごと、dep 深さ(m、面に垂直)、by 止まった理由(gate/depth/heat)、Edep 体に入った割合、dmg・lost 弾の運動エネルギー1 Jあたり
 function starRun(g,p,v0,q0,T,cs,dmax,core,rel,En,eK,ve){const Y=starLays(g),L=p.L/100,D=p.D/1000,A=Math.PI*D*D/4,rp=p.rho*1000,e0=.5*v0*v0,n=600,sg=j=>j<=n/2?T/2*(j/(n/2))**2:T-T/2*((n-j)/(n/2))**2,steps=[],nm=SLN[g.Pc?(g.anti?'anti':'siril'):'ansel'],off=g.Pg&&st.guard?1:0;
   const XR=rel?1000*Math.max(1,1+2*Math.log10(En/1000)):0,SB=5.670e-8,As=Math.PI*D*L+A,hv=p.hv||6e6,melt=!rel&&!p.ub&&e0<VK*hv,Em=p.m*(500*((p.Tm||1800)-300)+2.5e5),Ev=p.m*hv,Lh=L*Math.sqrt(rp/g.rho);
-  let k=1,le=L,col=0,f=1,s=0,by=null,Ein=0,sm=null,svp=null,ero=false,cur=null,Edep=0,dmg=0,lost=0,X=0,vapEnd=false;
-  const dn=x=>dmax*(1-Math.abs(1-2*x/T)),put=(i,df,j=i)=>{const e=eK*k*k,ml=Y.mls(j),d=etaE(e,ml)*df;cur.E+=df;Edep+=df;dmg+=d;lost+=d/ml;cur.lost+=d/ml};
+  let k=1,le=L,col=0,f=1,s=0,by=null,Ein=0,sm=null,svp=null,ero=false,cur=null,Edep=0,dmg=0,lost=0,Ec=0,Ei=0,vapEnd=false;
+  const dn=x=>dmax*(1-Math.abs(1-2*x/T)),put=(i,df,j=i)=>{const e=eK*k*k,ml=Y.mls(j),d=etaE(e,ml)*df;cur.E+=df;Edep+=df;if(g.Pc&&Y.n>1){const u=dn(s)/g.R;if(u>=.75)Ec+=df;else if(u>=.4)Ei+=df}dmg+=d;lost+=d/ml;cur.lost+=d/ml};
   const zone=(x,d)=>core&&Math.abs(x-T/2)<g.coreR/cs;
   for(let j=0;j<n;j++){const ds=sg(j+1)-s,xm=s+ds/2,z=zone(xm,0),i=Y.at(dn(xm),z);
     if(!cur||cur.b!==i){const o=steps.find(y=>y.b===i);if(o){cur=o;cur.back=1}else{cur={i:i+off,b:i,nm:Y.n===1?'四肢':nm[i],star:1,q:q0*k*k,v:v0*k,e:eK*k*k,mls:Y.mls(i),P0:Y.P(dn(s),z),P1:0,len:0,col:0,E:0,lost:0,end:'pass'};steps.push(cur)}}
@@ -623,7 +623,7 @@ function starRun(g,p,v0,q0,T,cs,dmax,core,rel,En,eK,ve){const Y=starLays(g),L=p.
       if(melt&&f>0){const d=dn(s+stp/2);Ein+=SB*Y.T(d)**4*As*stp/Math.max(v0*k,1e-9);if(sm===null&&Ein>=Em)sm=s+stp;if(svp===null&&Ein>=Ev)svp=s+stp;if(sm!==null&&!ero&&by===null){const end=Math.min(sm+Lh,svp===null?Infinity:svp);if(s+stp>=end-1e-12){stp=Math.max(0,end-s);by='heat';vapEnd=svp!==null&&svp<=sm+Lh}}}}
     s+=stp;cur.len+=stp;cur.col+=ro*stp;if(by){cur.end=by;break}}
   if(by&&f>0){put(cur.b,f,by==='gate'&&Y.core?0:cur.b);f=0} // 縮退コアの表面で止められたら、エネルギーは手前の外層を飛ばす
-  return{star:1,steps,by,last:cur,first:steps[0],s,dep:by?Math.min(s,T)*cs:T*cs,Edep,dmg,lost,sm,vapEnd,coreE:(steps.find(x=>g.Pcore&&x.b===1)||{E:0}).E}}
+  return{star:1,steps,by,last:cur,first:steps[0],s,prof:g.Pc?1:0,Ec,Ei,dep:by?Math.min(s,T)*cs:T*cs,Edep,dmg,lost,sm,vapEnd,coreE:(steps.find(x=>g.Pcore&&x.b===1)||{E:0}).E}}
 const SEND={pass:['抜ける','#5ee07a'],gate:['圧力に押し返されて止まる','#ff8f8f'],depth:['質量を使い切って止まる','#ff8f8f'],heat:['熱で溶けて止まる','#ff8f8f']};
 function starRow(r){const L=r.lay;if(!L||!L.steps.length||r.rico||r.defl||r.mc>0)return null;return['層ごとの判定',L.steps.map(x=>{if(!x.star)return`${x.nm} <span style="color:${x.end==='pass'?'#5ee07a':'#ff8f8f'}">${x.end==='pass'?'抜ける':x.end==='gate'?'門で止まる':'深さが足りずに止まる'}</span><small>門 ${x.ga} ${x.ga>=x.mg||x.heat?'≥':'&lt;'} 材質 ${x.mg}(${x.heat?'熱で開く':fP(x.P)})${x.end==='gate'?'':` ⋅ ${sci(x.need*1000)} mm RHA`} ⋅ ${fV(x.v)} で当たる</small>`;
     const m=x.e>=x.mls;return`${x.nm} <span style="color:${SEND[x.end][1]}">${SEND[x.end][0]}</span>${x.back&&x.end!=='pass'?'(抜けていく側で)':''}<small>入り込む:${fP(x.q)} ${x.end==='gate'?'&lt;':'≥'} ${fP(x.P1)}${x.end==='gate'&&TG[st.tg].Pc?'(層の途中でつり合う)':''}<br>質量を飛ばす:${fE(x.e)}/kg ${m?'≥':'&lt;'} ${fE(x.mls)}/kg${x.lost>0?`(${x.lost*(r.KEb||r.KE)>=(TG[st.tg].M||Infinity)?'全身が':fM(x.lost*(r.KEb||r.KE))+' '}飛ぶ)`:''}<br>${x.col>0?`通った重さ ${sci(x.col/10)} g/cm² ⋅ `:''}受けたエネルギー ${sci(x.E*100)}% ⋅ ${fV(x.v)} で入る</small>`}).join('')]}
@@ -1099,6 +1099,7 @@ function integCalc(g,r,t,c){if(!isStar(t))return null;const PR=igPar(t);if(r.rad
   if(r.limb)fin=0;
   else if(t==='ansel')fin=r.hitCore?1:r.coreE>0?r.coreE/r.Edep:0;
   else if(c==='neu')fin=INTEG[t];
+  else if((c==='kin'||c==='melee')&&!r.rico&&!r.defl&&r.lay&&r.lay.prof)fin=r.lay.Edep>0?Math.min(1,(r.lay.Ec+r.lay.Ei)/r.lay.Edep):0; // 層ごとに受けたエネルギー
   else if((c==='kin'||c==='melee')&&!r.rico&&!r.defl){const z=r.pass?th:Math.min(r.depth||0,th),a=(1-INTEG[t])*th/2,b=(1+INTEG[t])*th/2;fin=z>a?(Math.min(z,b)-a)/z:0}
   const Ein=E*fin,Eout=E-Ein,big=Eout>=PR.out*MlsT,Eeff=Ein+(big?Eout:0);
   // 押し出し(入射エネルギーとは別の軸):弾が体を抜けると、通り道のプラズマを出口から体の外へ押し出す。重力ですぐ戻るので質量は減らないが、形とつり合いが崩れる。体重の5%を押し出すと完全性0(ガード中は30%)
@@ -1157,7 +1158,7 @@ function coreHit(g,r,t,c){const P=CORE[t],cc=cum[t];if(!P||cc.inert||r.radVap||r
   if(cm==='surf'){wz=-(r.KE||0)/(.05*g.Ed);w=-.01*(r.KE||0)*(Cx/g.Ed)}else if(cm==='even'){wz=-.03*(r.KE||0)/g.Ed;w=-.03*(r.KE||0)*(Cx/g.Ed)}
   else if(r.limb)w=0;
   else if(P.he)w=(c==='kin'||c==='melee')?(r.hitCore?E:r.coreE||0):0;
-  else if((c==='kin'||c==='melee')&&!r.rico&&!r.defl){const z=r.pass?th:Math.min(r.depth||0,th);if(z>0){const seg=f=>Math.max(0,Math.min(z,(1+f)*th/2)-(1-f)*th/2),sc=seg(.25),si=seg(.6)-sc;w=E*(sc+.2*si)/z}}
+  else if((c==='kin'||c==='melee')&&!r.rico&&!r.defl){const L=r.lay;if(L&&L.prof&&L.Edep>0)w=E*(L.Ec+.2*L.Ei)/L.Edep}
   else if(c==='heat'&&r.xray)w=.1*(r.KE||0);
   else if(c==='anti'&&!g.anti)w=.1*(r.dmgE||0);
   const K0=coreOf(t),dx=cl(w/Cx,-6,2),dy=0,dz=cl(wz,-3,1);
