@@ -1,4 +1,4 @@
-// node src2d/test.js [mesh|fem|crack|tank|body]:形とメッシュが1Dの深さ・抜けたかと合うことを確かめる
+// node src2d/test.js [mesh|fem|crack|tank|body|star]:形とメッシュが1Dの深さ・抜けたかと合うことを確かめる
 globalThis.Delaunator=require('./vendor/delaunator.min.js');require('./geom.js');require('./mesh.js');const M=globalThis.M2;let bad=0,n=0,mx=0,mn=9e9,wa=90,tm=0;
 const T=.1,Hp=1,ARG=process.argv[2];
 if(!ARG||ARG==='mesh'){for(const D of[.0055,.009,.0127,.03,.088,.155,.46])for(const ang of[0,30,60])for(const dep of[.001,.004,.0124,.03,.08,.097,.1])for(const kd of['kin','crater','surf'])for(const y of[0,.3]){
@@ -43,4 +43,13 @@ if(!ARG||ARG==='body'){require('./tank.js');require('./body.js');const sum=g=>g.
   for(const[P,w]of[[[-.125,-1.27],'皮膚 3,皮下脂肪 15,筋肉 20,肋骨 10,肺と心臓 140,背骨 30,背筋 27,皮膚(背中側) 5'],[[-.05,-.65],'皮膚 2,皮下脂肪 8,筋肉 30,大腿骨 25,筋肉 25,皮下脂肪 8,皮膚(裏側) 2'],[[-.09,-1.6],'頭皮 5,頭蓋骨 7,脳 156,頭蓋骨 7,頭皮(後ろ側) 5']]){const o=L('front',P)===w;if(!o){bad++;console.log('NG 層',L('front',P))}}
   // どこを・どの角度で撃っても、層は皮膚で始まり皮膚で終わり、区間はつながっている
   let nb=0;for(const v of['front','side'])for(let a=0;a<90;a+=5){const S=M.BODY[v],e=a*Math.PI/180,[lo,hi]=M.bodyRange(S,e);for(let i=0;i<=60;i++){const h=M.bodyRay(S,M.aimFrom(lo+(hi-lo)*i/60,e),e);if(!h)continue;nb++;const g=h.seg;let ok=g[0].m==='皮膚'&&g[g.length-1].m==='皮膚'&&Math.abs(g[0].a)<1e-9;for(let k=1;k<g.length;k++)ok=ok&&Math.abs(g[k].a-g[k-1].b)<3e-4;for(const f of[.1,.5,1]){const s=M.depAt(g,sum(g)*f);ok=ok&&s>=0&&s<=g[g.length-1].b+1e-9}if(!ok){bad++;if(bad<30)console.log('NG 通り道',v,a,i,g.map(q=>q.nm+(q.b-q.a).toFixed(4)).join())}}}console.log('人間の断面:通り道',nb,'通り')}
+if(!ARG||ARG==='star'){require('./tank.js');require('./star.js');const ng=(n,...a)=>{bad++;console.log('NG',n,...a)},R=.45;let n=0;
+  // 円に当たる点・通り道・角度
+  for(let a=0;a<90;a+=7)for(let u=-.98;u<1;u+=.07){const e=a*Math.PI/180,h=M.starRay(R,u*R,e);n++;const X2=h.X+h.d[0]*h.L,Y2=h.Y+h.d[1]*h.L;if(Math.abs(Math.hypot(h.X,h.Y)-R)>1e-9||Math.abs(Math.hypot(X2,Y2)-R)>1e-9||Math.abs(Math.sin(h.deg*Math.PI/180)-Math.abs(u))>1e-6||Math.abs(-M.aimPos([h.X,h.Y],e)-u*R)>1e-9)ng('円',a,u)}
+  if(M.starRay(R,R*1.01,0))ng('外れ');
+  // 穴:エネルギーが大きいほど大きく、体より大きくならない。一様な圧力では半球の式とぴったり
+  let l=0;for(let k=0;k<20;k++){const E=10**k,c=M.starCavity({R,D:.01,solid:true,steps:[{len:.05,E}],P:()=>1e8,Pmin:1e8,dep:s=>s});n++;if(c.a0<l||c.a0>R||!c.a.every(x=>x>0&&x<=R))ng('穴',k,c.a0);if(c.a0<.9*R&&Math.abs(c.a0/Math.cbrt(1.5*E/(Math.PI*1e8))-1)>1e-6)ng('半球',k);l=c.a0}
+  // 音波:一様な音速で、波の先頭が 音速×時間 だけ進む。大きくならない
+  {const w=M.starWave(1,()=>1000);w.add([[0,0,.03,1]]);const m0=w.max();const s=Math.round(.5/1000/w.dt);w.step(s);const p=w.p,N=w.n;let b=0,at=0;for(let i=N>>1;i<N;i++){const v=Math.abs(p[(N>>1)*N+i]);if(v>b){b=v;at=(i+.5)*2/N-1}}if(Math.abs(at-.5)>.05)ng('波の速さ',at);w.step(3000);if(!(w.max()<m0))ng('波が増える',w.max())}
+  {const w=M.starWave(.45,d=>1.5e4+6e5*(d/.45));w.add([[-.4,0,.05,1]]);const m0=w.max();w.step(4000);if(!(w.max()<m0))ng('波が増える2',w.max())}console.log('星の子の断面',n,'通り')}
 console.log(n+'通り NG',bad,'要素',mn,'〜',mx,'最小角',wa.toFixed(1),'最長',Math.round(tm)+'ms');process.exit(bad?1:0);
