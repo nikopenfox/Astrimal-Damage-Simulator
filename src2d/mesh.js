@@ -1,6 +1,6 @@
 // 三角形メッシュ:細かさの場 h(x,y) に合わせて節点を四分木で置き、穴の輪郭には節点を並べてからドロネー分割する
 (function(M){'use strict';
-const HMAX=.014,GROW=.28,MAXTRI=7000;
+const HMAX=.01,GROW=.28,MAXTRI=7000;
 M.mesh=function(o){// o:{T,Hp,holes:[shape],aim:{y,tan,h}}
   let k=o.k0||1,m;for(let i=0;i<8;i++){m=build(o,k);m.k=k;if(m.nt<=MAXTRI)break;k*=Math.max(1.15,Math.sqrt(m.nt/MAXTRI))}return m};
 function build(o,k){const T=o.T,H2=o.Hp/2,hs=o.holes,hh=hs.map(h=>Math.min(HMAX,Math.max(3e-4,h.kind==='crack'?.0035:h.a/3.2)*k)),am=o.aim,
