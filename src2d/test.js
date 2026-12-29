@@ -1,4 +1,4 @@
-// node src2d/test.js [mesh|fem|crack|tank|body|star]:形とメッシュが1Dの深さ・抜けたかと合うことを確かめる
+// node src2d/test.js [mesh|fem|crack|tank|body|star|rag]:形とメッシュが1Dの深さ・抜けたかと合うことを確かめる
 globalThis.Delaunator=require('./vendor/delaunator.min.js');require('./geom.js');require('./mesh.js');const M=globalThis.M2;let bad=0,n=0,mx=0,mn=9e9,wa=90,tm=0;
 const T=.1,Hp=1,ARG=process.argv[2];
 if(!ARG||ARG==='mesh'){for(const D of[.0055,.009,.0127,.03,.088,.155,.46])for(const ang of[0,30,60])for(const dep of[.001,.004,.0124,.03,.08,.097,.1])for(const kd of['kin','crater','surf'])for(const y of[0,.3]){
@@ -52,4 +52,19 @@ if(!ARG||ARG==='star'){require('./tank.js');require('./star.js');const ng=(n,...
   // 音波:一様な音速で、波の先頭が 音速×時間 だけ進む。大きくならない
   {const w=M.starWave(1,()=>1000);w.add([[0,0,.03,1]]);const m0=w.max();const s=Math.round(.5/1000/w.dt);w.step(s);const p=w.p,N=w.n;let b=0,at=0;for(let i=N>>1;i<N;i++){const v=Math.abs(p[(N>>1)*N+i]);if(v>b){b=v;at=(i+.5)*2/N-1}}if(Math.abs(at-.5)>.05)ng('波の速さ',at);w.step(3000);if(!(w.max()<m0))ng('波が増える',w.max())}
   {const w=M.starWave(.45,d=>1.5e4+6e5*(d/.45));w.add([[-.4,0,.05,1]]);const m0=w.max();w.step(4000);if(!(w.max()<m0))ng('波が増える2',w.max())}console.log('星の子の断面',n,'通り')}
+if(!ARG||ARG==='rag'){require('./tank.js');require('./body.js');require('./ragdoll.js');const ng=(n,...a)=>{bad++;console.log('NG',n,...a)};let n=0;
+  for(const v of['front','side']){const S0=M.BODY[v],R0=M.createRagdoll(v),S1=R0.section();
+    // 立った姿は、もとの断面とぴったり同じ
+    S0.P.forEach((q,i)=>q.p.forEach((p,j)=>{if(Math.hypot(p[0]-S1.P[i].p[j][0],p[1]-S1.P[i].p[j][1])>1e-9)ng('立ち姿',v,i)}));if(Math.abs(R0.bones.reduce((a,b)=>a+b.m,0)-65)>1e-6)ng('重さ');
+    // 空中では運動量が保たれ、重力どおりに落ちる
+    {const r=M.createRagdoll(v);for(const b of r.bones)b.y-=5;r.push(100,-.1,-6.2,[1,0]);for(let i=0;i<30;i++)r.step(1/60,r.tone(0,0));const px=r.bones.reduce((a,b)=>a+b.m*b.vx,0),vy=r.bones.reduce((a,b)=>a+b.m*b.vy,0)/65;if(Math.abs(px-100)>1)ng('運動量',v,px);if(Math.abs(vy-9.81*.5)>.03)ng('落ち方',v,vy)}
+    for(const[limp,legs,P]of[[1,0],[0,1],[0,0,[120,-.12,-1.2,[1,0]]],[1,0,[200,-.12,-1.2,[1,0]]],[1,0,[600,0,-1,[1,0],1]],[1,0,[5000,0,-1,[1,0],1]],[1,0,[1e6,-.1,-.6,[.7,.7]]],[1,0,[80,-.08,-1.6,[1,0]]]]){const r=M.createRagdoll(v),T=r.tone(limp,legs);if(P)r.push(...P);else r.buckle();let gap=0,low=0;for(let i=0;i<1200&&r.st==='fall';i++){r.step(1/60,T);gap=Math.max(gap,r.gap());low=Math.max(low,r.low())}n++;
+      if(r.st!=='rest')ng('止まらない',v,limp,legs);if(!(gap<.08))ng('関節が外れる',v,gap);if(!(low<.02))ng('地面に沈む',v,low);if(!(r.bones[0].y>-.9))ng('倒れていない',v,r.bones[0].y);
+      // 位置の逆引き
+      const S=r.section();let e=0;for(const q of S.P)for(let i=0;i<q.p.length;i+=7){const z=r.inv(q.p[i]),t=r.T(z,z[2]);e=Math.max(e,Math.hypot(t[0]-q.p[i][0],t[1]-q.p[i][1]))}if(!(e<.015))ng('逆引き',v,e);
+      // 倒れた姿でも、弾の通り道が作れる(外から入って外へ抜ける)
+      for(let a=0;a<90;a+=9){const c=a*Math.PI/180,[lo,hi]=M.bodyRange(S,c);for(let i=0;i<=20;i++){const h=M.bodyRay(S,M.aimFrom(lo+(hi-lo)*i/20,c),c);if(h&&!h.seg.every(g=>g.b>g.a&&isFinite(g.b)))ng('通り道',v,a,i)}}
+      r.up();for(let i=0;i<200&&r.st==='up';i++)r.step(1/60,T);if(r.st!=='stand'||Math.abs(r.low())>1e-6||Math.abs(r.bones[0].y-R0.bones[0].y)>.004)ng('立ち上がり',v,r.bones[0].y)}}
+  // 9mm では押し倒せない
+  if(!(M.pushV('front',.008*360,-1.6)<.1))ng('9mm');console.log('倒れる',n,'通り')}
 console.log(n+'通り NG',bad,'要素',mn,'〜',mx,'最小角',wa.toFixed(1),'最長',Math.round(tm)+'ms');process.exit(bad?1:0);
